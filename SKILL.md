@@ -45,13 +45,13 @@ Run `python <skill-dir>/scripts/plan_progress.py docs/plans/<name>.md --html <ou
 When the user wants to see the plan inside the conversation, or to pick an item to work on:
 1. Run `python <skill-dir>/scripts/plan_progress.py docs/plans/<name>.md --widget <scratchpad>/plan_widget.html`.
 2. Read that file and pass its content unchanged as `widget_code` to `show_widget` (call the visualize `read_me` first if it was not called in this conversation). Do not edit the numbers or rows by hand.
-3. Every leaf item that is not done has two buttons: a main one that opens a new session, and a quiet «همین‌جا» for small work or work that builds on this conversation. A click puts a message in the user's box, which they send:
+3. Every leaf item that is not done has two icon buttons (the name shows on hover and to screen readers; a legend under the cards explains the icons): a main one that opens a new session, and a quiet «همین‌جا» (`ti-message-2`) for small work or work that builds on this conversation. A click puts a message in the user's box, which they send:
 
-   | Item | Main button | Message (new session / «همین‌جا») |
+   | Item | Main button (icon) | Message (new session / «همین‌جا») |
    |---|---|---|
-   | `[ ]` `[~]` | «ادامه در جلسهٔ جدید» | «پلن <name> — مورد <id> را در یک جلسهٔ جدید ادامه بده: <text>» / «… را همین‌جا ادامه بده: …» |
-   | `[?]` decision | «تصمیم در جلسهٔ جدید» | «پلن <name> — مورد <id>: تصمیم را در یک جلسهٔ جدید بگیریم: <text>» / «…: تصمیم را همین‌جا بگیریم: …» |
-   | `[!]` owner action | «انجام دادم، ادامه در جلسهٔ جدید» | «پلن <name> — مورد <id> را انجام دادم؛ در یک جلسهٔ جدید ادامه بده: <text>» / «… انجام دادم؛ همین‌جا ادامه بده: …» |
+   | `[ ]` `[~]` | «ادامه در جلسهٔ جدید» (`ti-external-link`, blue) | «پلن <name> — مورد <id> را در یک جلسهٔ جدید ادامه بده: <text>» / «… را همین‌جا ادامه بده: …» |
+   | `[?]` decision | «تصمیم در جلسهٔ جدید» (`ti-scale`, red) | «پلن <name> — مورد <id>: تصمیم را در یک جلسهٔ جدید بگیریم: <text>» / «…: تصمیم را همین‌جا بگیریم: …» |
+   | `[!]` owner action | «انجام دادم، ادامه در جلسهٔ جدید» (`ti-checks`, red) | «پلن <name> — مورد <id> را انجام دادم؛ در یک جلسهٔ جدید ادامه بده: <text>» / «… انجام دادم؛ همین‌جا ادامه بده: …» |
 
    A card «منتظر شما» at the top lists every `[?]` (تصمیم‌ها) and `[!]` (کارهای شما) item; their buttons are in their step's card.
 4. A decision or an owner's result very often leads to a code change, so both get a session of their own like any other item. The difference is only how the session starts (below).

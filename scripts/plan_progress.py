@@ -290,21 +290,26 @@ def w_item(n, pid, pname, depth=0):
         if n["status"] == "wait":
             new_p, here_p = (f"{ref}: تصمیم را در یک جلسهٔ جدید بگیریم: {short}",
                              f"{ref}: تصمیم را همین‌جا بگیریم: {short}")
-            label = "تصمیم در جلسهٔ جدید"
+            label, ico = "تصمیم در جلسهٔ جدید", "ti-scale"
+            here_label = "تصمیم همین‌جا"
         elif n["status"] == "act":
             new_p, here_p = (f"{ref} را انجام دادم؛ در یک جلسهٔ جدید ادامه بده: {short}",
                              f"{ref} را انجام دادم؛ همین‌جا ادامه بده: {short}")
-            label = "انجام دادم، ادامه در جلسهٔ جدید"
+            label, ico = "انجام دادم، ادامه در جلسهٔ جدید", "ti-checks"
+            here_label = "انجام دادم، ادامه همین‌جا"
         else:
             new_p, here_p = (f"{ref} را در یک جلسهٔ جدید ادامه بده: {short}",
                              f"{ref} را همین‌جا ادامه بده: {short}")
-            label = "ادامه در جلسهٔ جدید"
+            label, ico = "ادامه در جلسهٔ جدید", "ti-external-link"
+            here_label = "ادامه همین‌جا"
         kind = {"wait": " dec", "act": " own"}.get(n["status"], "")
-        act = (f'<span class="acts"><button class="here" data-p="{e(here_p)}" '
-               f'onclick="sendPrompt(this.dataset.p)">همین‌جا</button>'
-               f'<button class="go{kind}" data-p="{e(new_p)}" '
-               f'onclick="sendPrompt(this.dataset.p)">{label} '
-               f'<i class="ti ti-arrow-up-left" aria-hidden="true"></i></button></span>')
+        # icon buttons; the meaning is in title (hover tip) and aria-label (screen readers)
+        act = (f'<span class="acts"><button class="ib here" data-p="{e(here_p)}" '
+               f'title="{here_label}" aria-label="{here_label}" '
+               f'onclick="sendPrompt(this.dataset.p)"><i class="ti ti-message-2" aria-hidden="true"></i></button>'
+               f'<button class="ib go{kind}" data-p="{e(new_p)}" '
+               f'title="{label}" aria-label="{label}" '
+               f'onclick="sendPrompt(this.dataset.p)"><i class="ti {ico}" aria-hidden="true"></i></button></span>')
     out = (f'<li style="padding-right:{depth*16}px"><i class="ti {icon}" aria-hidden="true"></i>'
            f'<span class="tx">{e(plain(n["text"].split(" — ")[0] if n["status"] == "done" else n["text"]))}</span>{act}</li>')
     for ch in n["children"]:
@@ -384,11 +389,15 @@ def render_widget(plan):
 .pp .sub li{{display:flex;gap:8px;align-items:center;padding:3px 0;color:var(--text-secondary)}}
 .pp .sub .tx{{flex:1}}.pp .sub .ti{{font-size:15px;flex:none}}
 .pp .c-ok{{color:var(--text-success)}}.pp .c-go{{color:var(--text-warning)}}.pp .c-w{{color:var(--text-danger)}}.pp .c-td{{color:var(--text-muted)}}
-.pp button.go{{flex:none;font:inherit;font-size:12px;padding:3px 10px;border-radius:var(--radius);border:.5px solid var(--border-accent);background:var(--bg-accent);color:var(--text-accent);cursor:pointer}}
-.pp button.go:hover{{border-color:var(--text-accent)}}
 .pp .acts{{flex:none;display:flex;gap:6px}}
-.pp button.here{{font:inherit;font-size:12px;padding:3px 10px;border-radius:var(--radius);border:.5px solid var(--border);background:transparent;color:var(--text-secondary);cursor:pointer}}
+.pp button.ib{{width:30px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius);cursor:pointer}}
+.pp button.ib .ti{{font-size:17px}}
+.pp button.go{{border:.5px solid var(--border-accent);background:var(--bg-accent);color:var(--text-accent)}}
+.pp button.go:hover{{border-color:var(--text-accent)}}
+.pp button.here{{border:.5px solid var(--border);background:transparent;color:var(--text-secondary)}}
 .pp button.here:hover{{border-color:var(--border-strong);color:var(--text-primary)}}
+.pp .lg{{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary);margin-top:4px}}
+.pp .lg span{{display:inline-flex;align-items:center;gap:4px}}.pp .lg .ti{{font-size:15px}}
 .pp .tag{{flex:none;font-size:11px;padding:1px 8px;border-radius:10px;background:var(--bg-danger);color:var(--text-danger)}}
 .pp .br{{margin-top:8px;padding:5px 10px;border:1px dashed var(--border-accent);border-radius:var(--radius);font-size:12px;color:var(--text-accent);display:flex;gap:6px;flex-wrap:wrap;align-items:center}}
 .pp .br span{{background:var(--bg-accent);padding:1px 8px;border-radius:10px}}
@@ -399,7 +408,8 @@ def render_widget(plan):
 <svg width="76" height="76" viewBox="0 0 64 64" role="img" style="flex:none"><title>پیشرفت</title><desc>{fa(tot['pct'])} درصد</desc><circle cx="32" cy="32" r="27" fill="none" stroke="var(--bg-neutral)" stroke-width="6"/><circle cx="32" cy="32" r="27" fill="none" stroke="var(--text-success)" stroke-width="6" stroke-linecap="round" stroke-dasharray="{circ*tot['pct']/100:.1f} {circ:.1f}" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" style="font-size:14px;font-weight:500;fill:var(--text-primary)">{fa(tot['pct'])}٪</text></svg>
 <div style="min-width:0"><div class="v">{e(plan["title"])}</div><div class="k">{fa(tot['done'])} از {fa(tot['total'])} انجام · به‌روز: {e(short_date(plan["updated"]))}</div>
 {f'<div class="now"><i class="ti ti-map-pin" aria-hidden="true"></i> {now}</div>' if now else ''}</div></div>
-{wait_card}{''.join(cards)}</div>"""
+{wait_card}{''.join(cards)}
+<div class="lg"><span><i class="ti ti-message-2" aria-hidden="true"></i>همین‌جا</span><span style="color:var(--text-accent)"><i class="ti ti-external-link" aria-hidden="true"></i>جلسهٔ جدید</span><span style="color:var(--text-danger)"><i class="ti ti-scale" aria-hidden="true"></i>تصمیم در جلسهٔ جدید</span><span style="color:var(--text-danger)"><i class="ti ti-checks" aria-hidden="true"></i>انجام دادم، جلسهٔ جدید</span></div></div>"""
 
 
 def main():
