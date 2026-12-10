@@ -194,9 +194,9 @@ def render_html(plan):
 <html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>{e(plan["title"])}</title>
 <style>
 :root{{--bg:#FAF9F5;--card:#fff;--tx:#1F1E1D;--mut:#6B6A65;--ln:#E2E0D8;
---ok:#3B6D11;--okbg:#EAF3DE;--go:#854F0B;--gobg:#FAEEDA;--w:#A32D2D;--wbg:#FCEBEB;--ac:#534AB7;--acbg:#EEEDFE}}
+--ok:#6B7F4E;--okbg:#ECEFE4;--go:#C27C3E;--gobg:#F8EADC;--w:#B5453A;--wbg:#F6E2DF;--a:#A0553A;--abg:#F3E3DB;--ac:#D97757;--acbg:#FAE6DE}}
 @media (prefers-color-scheme:dark){{:root{{--bg:#1F1E1D;--card:#2A2927;--tx:#F1EFE8;--mut:#B4B2A9;--ln:#444441;
---ok:#97C459;--okbg:#27500A;--go:#EF9F27;--gobg:#633806;--w:#F09595;--wbg:#791F1F;--ac:#AFA9EC;--acbg:#3C3489}}}}
+--ok:#A3B57E;--okbg:#343C28;--go:#E0A46A;--gobg:#4A3523;--w:#E58B80;--wbg:#4C2723;--a:#DB9A78;--abg:#472C21;--ac:#E8957A;--acbg:#4D2E24}}}}
 body{{margin:0;background:var(--bg);color:var(--tx);font:15px/1.7 Vazirmatn,"Segoe UI",Tahoma,sans-serif}}
 .wrap{{max-width:760px;margin:32px auto;padding:0 20px}}
 .hd{{display:flex;align-items:center;gap:20px;margin-bottom:24px}}
@@ -205,16 +205,16 @@ body{{margin:0;background:var(--bg);color:var(--tx);font:15px/1.7 Vazirmatn,"Seg
 .tl{{position:relative;padding-right:34px}}.tl:before{{content:"";position:absolute;right:12px;top:10px;bottom:10px;border-right:2px solid var(--ln)}}
 .st{{position:relative;margin-bottom:16px}}
 .dot{{position:absolute;right:-34px;top:12px;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;background:var(--card);border:2px solid var(--ln);color:var(--mut)}}
-.d-done{{background:var(--ok);border-color:var(--ok);color:var(--card)}}.d-doing{{border-color:var(--go);color:var(--go)}}.d-wait,.d-act{{border-color:var(--w);color:var(--w)}}
+.d-done{{background:var(--ok);border-color:var(--ok);color:var(--card)}}.d-doing{{border-color:var(--go);color:var(--go)}}.d-wait{{border-color:var(--w);color:var(--w)}}.d-act{{border-color:var(--a);color:var(--a)}}
 .card{{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px 16px}}
-.c-doing{{border-color:var(--go)}}.c-wait,.c-act{{border-color:var(--w)}}.loose,.c-wait{{margin-top:16px}}
+.c-doing{{border-color:var(--go)}}.c-wait{{border-color:var(--w)}}.c-act{{border-color:var(--a)}}.loose,.c-wait{{margin-top:16px}}
 .ttl{{display:flex;align-items:center;gap:8px;font-weight:600}}
 .pill{{margin-right:auto;font-size:12px;font-weight:400;padding:1px 10px;border-radius:10px;white-space:nowrap}}
-.p-done{{background:var(--okbg);color:var(--ok)}}.p-doing{{background:var(--gobg);color:var(--go)}}.p-wait,.p-act{{background:var(--wbg);color:var(--w)}}.p-todo{{background:var(--ln);color:var(--mut)}}
+.p-done{{background:var(--okbg);color:var(--ok)}}.p-doing{{background:var(--gobg);color:var(--go)}}.p-wait{{background:var(--wbg);color:var(--w)}}.p-act{{background:var(--abg);color:var(--a)}}.p-todo{{background:var(--ln);color:var(--mut)}}
 .pb{{height:5px;border-radius:3px;background:var(--ln);margin:10px 0 4px;overflow:hidden}}.pb i{{display:block;height:100%;background:var(--ok)}}
 .meta{{font-size:12px;color:var(--mut)}}
 .sub{{list-style:none;margin:8px 0 0;padding:0;font-size:14px}}.sub li{{display:flex;gap:8px;padding:2px 0;color:var(--mut)}}
-.sub b{{width:16px;flex:none;text-align:center}}.s-done b{{color:var(--ok)}}.s-doing b{{color:var(--go)}}.s-wait b,.s-act b,.c-wait li b{{color:var(--w)}}
+.sub b{{width:16px;flex:none;text-align:center}}.s-done b{{color:var(--ok)}}.s-doing b{{color:var(--go)}}.s-wait b,.c-wait li b{{color:var(--w)}}.s-act b{{color:var(--a)}}
 .br{{margin-top:10px;padding:6px 10px;border:1px dashed var(--ac);border-radius:8px;font-size:12px;color:var(--ac);display:flex;gap:6px;flex-wrap:wrap}}
 .br span{{background:var(--acbg);padding:1px 8px;border-radius:10px}}.br .b-done:after{{content:" ✓"}}
 .lg{{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:20px}}
@@ -282,7 +282,7 @@ def w_item(n, pid, pname, depth=0):
     iid = item_id(n["text"], pid)
     icon = {"done": "ti-circle-check c-ok", "doing": "ti-clock c-go",
             "todo": "ti-circle c-td", "wait": "ti-user-question c-w",
-            "act": "ti-hand-finger c-w"}[n["status"]]
+            "act": "ti-hand-finger c-a"}[n["status"]]
     act = ""
     if not n["children"] and n["status"] != "done":
         short = n["text"] if len(n["text"]) <= 160 else n["text"][:157] + "…"
@@ -328,7 +328,7 @@ def render_widget(plan):
         (by_step.setdefault(o[0], []) if o else loose).append(b)
     circ = 2 * 3.14159 * 27
     pill = {"done": ("ok", "کامل"), "doing": ("go", "در حال کار"),
-            "wait": ("w", "منتظر تصمیم شما"), "act": ("w", "منتظر اقدام شما"),
+            "wait": ("w", "منتظر تصمیم شما"), "act": ("a", "منتظر اقدام شما"),
             "todo": ("td", "مانده")}
     cards = []
     for s in plan["main"]:
@@ -353,63 +353,66 @@ def render_widget(plan):
     now = e(short_now(plan["now"]))
     wait_card = ""
     groups = []
-    for status, title, icon in (("wait", "تصمیم‌ها", "ti-user-question"),
-                                ("act", "کارهای شما", "ti-hand-finger")):
+    for status, title, icon in (("wait", "تصمیم‌ها", "ti-user-question c-w"),
+                                ("act", "کارهای شما", "ti-hand-finger c-a")):
         items = []
         for st in plan["main"]:
             for lf in leaves([st]):
                 if lf["status"] == status:
                     items.append(lf)
         if items:
-            rows = "".join(f'<li><i class="ti {icon} c-w" aria-hidden="true"></i>'
+            rows = "".join(f'<li><i class="ti {icon}" aria-hidden="true"></i>'
                            f'<span class="tx">{e(plain(lf["text"]))}</span></li>' for lf in items)
-            groups.append((title, len(items), rows))
+            groups.append((title, len(items), rows, " a" if status == "act" else ""))
     if groups:
         n_all = sum(g[1] for g in groups)
-        body = "".join(f'<div class="grp">{t} ({fa(k)})</div><ul class="sub">{r}</ul>'
-                       for t, k, r in groups)
+        body = "".join(f'<div class="grp{gc}">{t} ({fa(k)})</div><ul class="sub">{r}</ul>'
+                       for t, k, r, gc in groups)
         wait_card = (f'<div class="card w"><div class="ttl">منتظر شما'
                      f'<span class="pill w">{fa(n_all)} مورد</span></div>{body}'
                      f'<div class="meta">دکمه‌های هر مورد در کارت مرحلهٔ خودش است.</div></div>')
     return f"""<h2 class="sr-only">پلن {e(pname)}: {fa(tot['done'])} از {fa(tot['total'])} انجام، با دکمهٔ ادامه برای هر کار باقی‌مانده</h2>
 <style>
-.pp{{direction:rtl;font-size:14px;line-height:1.6;padding:.5rem 0}}
+.pp{{direction:rtl;font-size:14px;line-height:1.6;padding:.5rem 0;--m-done:#6B7F4E;--m-doing:#C27C3E;--m-dec:#B5453A;--m-act:#A0553A;--m-acc:#D97757;--m-neu:#87867F}}
+[data-mode="dark"] .pp{{--m-done:#A3B57E;--m-doing:#E0A46A;--m-dec:#E58B80;--m-act:#DB9A78;--m-acc:#E8957A;--m-neu:#A6A59E}}
+@media (prefers-color-scheme:dark){{:root:not([data-mode]) .pp{{--m-done:#A3B57E;--m-doing:#E0A46A;--m-dec:#E58B80;--m-act:#DB9A78;--m-acc:#E8957A;--m-neu:#A6A59E}}}}
 .pp .hd{{display:flex;align-items:center;gap:16px;margin-bottom:14px}}
 .pp .k{{font-size:12px;color:var(--text-secondary)}}.pp .v{{font-size:18px;font-weight:500}}
 .pp .now{{margin-top:4px;font-size:13px;color:var(--text-primary)}}
 .pp .card{{border:.5px solid var(--border);border-radius:12px;padding:10px 14px;margin-bottom:10px;background:var(--surface-2)}}
-.pp .card.go{{border-color:var(--border-warning)}}.pp .card.w{{border-color:var(--border-danger)}}
+.pp .card.go{{border-color:var(--m-doing)}}.pp .card.w{{border-color:var(--m-dec)}}.pp .card.a{{border-color:var(--m-act)}}
 .pp .ttl{{display:flex;align-items:center;gap:8px;font-weight:500}}
 .pp .pill{{margin-right:auto;font-size:11px;font-weight:400;padding:1px 8px;border-radius:10px;white-space:nowrap}}
-.pp .pill.ok{{background:var(--bg-success);color:var(--text-success)}}.pp .pill.go{{background:var(--bg-warning);color:var(--text-warning)}}
-.pp .pill.w{{background:var(--bg-danger);color:var(--text-danger)}}.pp .pill.td{{background:var(--bg-neutral);color:var(--text-secondary)}}
-.pp .pb{{height:4px;border-radius:2px;background:var(--bg-neutral);margin:8px 0 4px;overflow:hidden}}.pp .pb i{{display:block;height:100%;background:var(--text-success)}}
+.pp .pill.ok{{background:color-mix(in srgb,var(--m-done) 14%,transparent);color:var(--m-done)}}.pp .pill.go{{background:color-mix(in srgb,var(--m-doing) 14%,transparent);color:var(--m-doing)}}
+.pp .pill.w{{background:color-mix(in srgb,var(--m-dec) 14%,transparent);color:var(--m-dec)}}.pp .pill.a{{background:color-mix(in srgb,var(--m-act) 14%,transparent);color:var(--m-act)}}.pp .pill.td{{background:var(--bg-neutral);color:var(--text-secondary)}}
+.pp .pb{{height:4px;border-radius:2px;background:var(--bg-neutral);margin:8px 0 4px;overflow:hidden}}.pp .pb i{{display:block;height:100%;background:var(--m-done)}}
 .pp .meta{{font-size:12px;color:var(--text-secondary)}}
 .pp .sub{{list-style:none;margin:6px 0 0;padding:0;font-size:13px}}
 .pp .sub li{{display:flex;gap:8px;align-items:center;padding:3px 0;color:var(--text-secondary)}}
 .pp .sub .tx{{flex:1}}.pp .sub .ti{{font-size:15px;flex:none}}
-.pp .c-ok{{color:var(--text-success)}}.pp .c-go{{color:var(--text-warning)}}.pp .c-w{{color:var(--text-danger)}}.pp .c-td{{color:var(--text-muted)}}
+.pp .c-ok{{color:var(--m-done)}}.pp .c-go{{color:var(--m-doing)}}.pp .c-w{{color:var(--m-dec)}}.pp .c-a{{color:var(--m-act)}}.pp .c-td{{color:var(--m-neu)}}
 .pp .acts{{flex:none;display:flex;gap:6px}}
 .pp button.ib{{width:30px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius);cursor:pointer}}
 .pp button.ib .ti{{font-size:17px}}
-.pp button.go{{border:.5px solid var(--border-accent);background:var(--bg-accent);color:var(--text-accent)}}
-.pp button.go:hover{{border-color:var(--text-accent)}}
-.pp button.here{{border:.5px solid var(--border);background:transparent;color:var(--text-secondary)}}
+.pp button.go{{border:.5px solid var(--m-acc);background:color-mix(in srgb,var(--m-acc) 14%,transparent);color:var(--m-acc)}}
+.pp button.go:hover{{background:color-mix(in srgb,var(--m-acc) 26%,transparent)}}
+.pp button.here{{border:.5px solid var(--border);background:transparent;color:var(--m-neu)}}
 .pp button.here:hover{{border-color:var(--border-strong);color:var(--text-primary)}}
 .pp .lg{{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary);margin-top:4px}}
 .pp .lg span{{display:inline-flex;align-items:center;gap:4px}}.pp .lg .ti{{font-size:15px}}
-.pp .tag{{flex:none;font-size:11px;padding:1px 8px;border-radius:10px;background:var(--bg-danger);color:var(--text-danger)}}
-.pp .br{{margin-top:8px;padding:5px 10px;border:1px dashed var(--border-accent);border-radius:var(--radius);font-size:12px;color:var(--text-accent);display:flex;gap:6px;flex-wrap:wrap;align-items:center}}
-.pp .br span{{background:var(--bg-accent);padding:1px 8px;border-radius:10px}}
-.pp .grp{{font-size:12px;color:var(--text-danger);margin-top:8px}}
-.pp button.go.dec,.pp button.go.own{{border-color:var(--border-danger);background:var(--bg-danger);color:var(--text-danger)}}
+.pp .tag{{flex:none;font-size:11px;padding:1px 8px;border-radius:10px;background:color-mix(in srgb,var(--m-dec) 14%,transparent);color:var(--m-dec)}}
+.pp .br{{margin-top:8px;padding:5px 10px;border:1px dashed var(--m-acc);border-radius:var(--radius);font-size:12px;color:var(--m-acc);display:flex;gap:6px;flex-wrap:wrap;align-items:center}}
+.pp .br span{{background:color-mix(in srgb,var(--m-acc) 14%,transparent);padding:1px 8px;border-radius:10px}}
+.pp .grp{{font-size:12px;color:var(--m-dec);margin-top:8px}}.pp .grp.a{{color:var(--m-act)}}
+.pp button.go.dec{{border-color:var(--m-dec);background:color-mix(in srgb,var(--m-dec) 14%,transparent);color:var(--m-dec)}}
+.pp button.go.own{{border-color:var(--m-act);background:color-mix(in srgb,var(--m-act) 14%,transparent);color:var(--m-act)}}
 </style>
 <div class="pp"><div class="hd">
-<svg width="76" height="76" viewBox="0 0 64 64" role="img" style="flex:none"><title>پیشرفت</title><desc>{fa(tot['pct'])} درصد</desc><circle cx="32" cy="32" r="27" fill="none" stroke="var(--bg-neutral)" stroke-width="6"/><circle cx="32" cy="32" r="27" fill="none" stroke="var(--text-success)" stroke-width="6" stroke-linecap="round" stroke-dasharray="{circ*tot['pct']/100:.1f} {circ:.1f}" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" style="font-size:14px;font-weight:500;fill:var(--text-primary)">{fa(tot['pct'])}٪</text></svg>
+<svg width="76" height="76" viewBox="0 0 64 64" role="img" style="flex:none"><title>پیشرفت</title><desc>{fa(tot['pct'])} درصد</desc><circle cx="32" cy="32" r="27" fill="none" stroke="var(--bg-neutral)" stroke-width="6"/><circle cx="32" cy="32" r="27" fill="none" stroke="var(--m-done)" stroke-width="6" stroke-linecap="round" stroke-dasharray="{circ*tot['pct']/100:.1f} {circ:.1f}" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" style="font-size:14px;font-weight:500;fill:var(--text-primary)">{fa(tot['pct'])}٪</text></svg>
 <div style="min-width:0"><div class="v">{e(plan["title"])}</div><div class="k">{fa(tot['done'])} از {fa(tot['total'])} انجام · به‌روز: {e(short_date(plan["updated"]))}</div>
 {f'<div class="now"><i class="ti ti-map-pin" aria-hidden="true"></i> {now}</div>' if now else ''}</div></div>
 {wait_card}{''.join(cards)}
-<div class="lg"><span><i class="ti ti-message-2" aria-hidden="true"></i>همین‌جا</span><span style="color:var(--text-accent)"><i class="ti ti-external-link" aria-hidden="true"></i>جلسهٔ جدید</span><span style="color:var(--text-danger)"><i class="ti ti-scale" aria-hidden="true"></i>تصمیم در جلسهٔ جدید</span><span style="color:var(--text-danger)"><i class="ti ti-checks" aria-hidden="true"></i>انجام دادم، جلسهٔ جدید</span></div></div>"""
+<div class="lg"><span><i class="ti ti-message-2" aria-hidden="true"></i>همین‌جا</span><span style="color:var(--m-acc)"><i class="ti ti-external-link" aria-hidden="true"></i>جلسهٔ جدید</span><span style="color:var(--m-dec)"><i class="ti ti-scale" aria-hidden="true"></i>تصمیم در جلسهٔ جدید</span><span style="color:var(--m-act)"><i class="ti ti-checks" aria-hidden="true"></i>انجام دادم، جلسهٔ جدید</span></div></div>"""
 
 
 def main():
