@@ -34,3 +34,6 @@ Or keep it elsewhere and link the folder into `~/.claude/skills/masir` (on Windo
 | `SKILL.md` | What Claude does and when. |
 | `assets/plan-template.md` | The plan file layout (Persian headings; the script finds sections by them). |
 | `scripts/plan_progress.py` | Reads a plan: text summary, `--json`, `--html` card page, `--widget` chat widget. Standard library only, read-only on the plan. |
+
+## License
+MIT — see [LICENSE](LICENSE).
