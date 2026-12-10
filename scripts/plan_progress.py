@@ -194,9 +194,9 @@ def render_html(plan):
 <html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>{e(plan["title"])}</title>
 <style>
 :root{{--bg:#FAF9F5;--card:#fff;--tx:#1F1E1D;--mut:#6B6A65;--ln:#E2E0D8;
---ok:#6B7F4E;--okbg:#ECEFE4;--go:#C27C3E;--gobg:#F8EADC;--w:#B5453A;--wbg:#F6E2DF;--a:#A0553A;--abg:#F3E3DB;--ac:#D97757;--acbg:#FAE6DE}}
+--ok:#5E8C61;--okbg:#E7F0E7;--go:#B8834F;--gobg:#F6ECE1;--w:#BF4D43;--wbg:#F7E3E1;--a:#8A6FB8;--abg:#EEE9F6;--ac:#3B82C4;--acbg:#E3EEF8}}
 @media (prefers-color-scheme:dark){{:root{{--bg:#1F1E1D;--card:#2A2927;--tx:#F1EFE8;--mut:#B4B2A9;--ln:#444441;
---ok:#A3B57E;--okbg:#343C28;--go:#E0A46A;--gobg:#4A3523;--w:#E58B80;--wbg:#4C2723;--a:#DB9A78;--abg:#472C21;--ac:#E8957A;--acbg:#4D2E24}}}}
+--ok:#94C097;--okbg:#26382A;--go:#DDAD7C;--gobg:#463525;--w:#E8877E;--wbg:#4C2723;--a:#B9A5DE;--abg:#352C48;--ac:#7CB4EC;--acbg:#1F3549}}}}
 body{{margin:0;background:var(--bg);color:var(--tx);font:15px/1.7 Vazirmatn,"Segoe UI",Tahoma,sans-serif}}
 .wrap{{max-width:760px;margin:32px auto;padding:0 20px}}
 .hd{{display:flex;align-items:center;gap:20px;margin-bottom:24px}}
@@ -373,9 +373,9 @@ def render_widget(plan):
                      f'<div class="meta">دکمه‌های هر مورد در کارت مرحلهٔ خودش است.</div></div>')
     return f"""<h2 class="sr-only">پلن {e(pname)}: {fa(tot['done'])} از {fa(tot['total'])} انجام، با دکمهٔ ادامه برای هر کار باقی‌مانده</h2>
 <style>
-.pp{{direction:rtl;font-size:14px;line-height:1.6;padding:.5rem 0;--m-done:#6B7F4E;--m-doing:#C27C3E;--m-dec:#B5453A;--m-act:#A0553A;--m-acc:#D97757;--m-neu:#87867F}}
-[data-mode="dark"] .pp{{--m-done:#A3B57E;--m-doing:#E0A46A;--m-dec:#E58B80;--m-act:#DB9A78;--m-acc:#E8957A;--m-neu:#A6A59E}}
-@media (prefers-color-scheme:dark){{:root:not([data-mode]) .pp{{--m-done:#A3B57E;--m-doing:#E0A46A;--m-dec:#E58B80;--m-act:#DB9A78;--m-acc:#E8957A;--m-neu:#A6A59E}}}}
+.pp{{direction:rtl;font-size:14px;line-height:1.6;padding:.5rem 0;--m-done:#5E8C61;--m-doing:#B8834F;--m-dec:#BF4D43;--m-act:#8A6FB8;--m-acc:#3B82C4;--m-neu:#87867F}}
+[data-mode="dark"] .pp{{--m-done:#94C097;--m-doing:#DDAD7C;--m-dec:#E8877E;--m-act:#B9A5DE;--m-acc:#7CB4EC;--m-neu:#A6A59E}}
+@media (prefers-color-scheme:dark){{:root:not([data-mode]) .pp{{--m-done:#94C097;--m-doing:#DDAD7C;--m-dec:#E8877E;--m-act:#B9A5DE;--m-acc:#7CB4EC;--m-neu:#A6A59E}}}}
 .pp .hd{{display:flex;align-items:center;gap:16px;margin-bottom:14px}}
 .pp .k{{font-size:12px;color:var(--text-secondary)}}.pp .v{{font-size:18px;font-weight:500}}
 .pp .now{{margin-top:4px;font-size:13px;color:var(--text-primary)}}
