@@ -80,6 +80,10 @@ When it arrives (it is the user's own request, sent by them), the user has alrea
    - «if a side task shows up, ask the owner before starting it and record it under «شاخه‌های فرعی»».
 5. Start it with `start_session`: `initiation` "user_asked", `context` "fresh", a short title naming the item (Persian if the owner names sessions in Persian). Branch and worktree: follow the project's rules (a project that commits straight to main gets `use_worktree: false`; then tell the brief to touch only this item's files and to check `git status` before committing).
 6. Reply in one or two lines with a link to the new session. When its report comes back, check the plan file and the commit before telling the user the item is done.
+7. Then close the loop on that session:
+   - If the item is fully done (ticked in the plan, committed, nothing left open in that session), make the closing question of your reply the offer to archive it, with its link: «جلسهٔ [<title>](#<id>) کارش تمام شده؛ آرشیوش کنم؟». Archive it (`archive_session`) only on the user's yes, never on your own.
+   - If something is still open there (a result expected from a later morning, a question waiting for the user, uncommitted work), do not offer to archive; say in one line what keeps it open.
+   - This offer is the closing question, not a «کجای پلنیم؟» suggestion: the plan status already went into the reply.
 
 ## Rules
 - The plan states only what code, tests or logs prove, like any other doc in the project.
