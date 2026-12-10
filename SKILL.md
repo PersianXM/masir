@@ -49,9 +49,9 @@ When the user wants to see the plan inside the conversation, or to pick an item 
 
    | Item | Main button (icon) | Message (new session / «همین‌جا») |
    |---|---|---|
-   | `[ ]` `[~]` | «ادامه در جلسهٔ جدید» (`ti-external-link`, blue) | «پلن <name> — مورد <id> را در یک جلسهٔ جدید ادامه بده: <text>» / «… را همین‌جا ادامه بده: …» |
+   | `[ ]` `[~]` | «ادامه در جلسهٔ جدید» (`ti-external-link`, clay) | «پلن <name> — مورد <id> را در یک جلسهٔ جدید ادامه بده: <text>» / «… را همین‌جا ادامه بده: …» |
    | `[?]` decision | «تصمیم در جلسهٔ جدید» (`ti-scale`, brick red) | «پلن <name> — مورد <id>: تصمیم را در یک جلسهٔ جدید بگیریم: <text>» / «…: تصمیم را همین‌جا بگیریم: …» |
-   | `[!]` owner action | «انجام دادم، ادامه در جلسهٔ جدید» (`ti-checks`, violet) | «پلن <name> — مورد <id> را انجام دادم؛ در یک جلسهٔ جدید ادامه بده: <text>» / «… انجام دادم؛ همین‌جا ادامه بده: …» |
+   | `[!]` owner action | «انجام دادم، ادامه در جلسهٔ جدید» (`ti-checks`, rust) | «پلن <name> — مورد <id> را انجام دادم؛ در یک جلسهٔ جدید ادامه بده: <text>» / «… انجام دادم؛ همین‌جا ادامه بده: …» |
 
    A card «منتظر شما» at the top lists every `[?]` (تصمیم‌ها) and `[!]` (کارهای شما) item; their buttons are in their step's card.
 4. A decision or an owner's result very often leads to a code change, so both get a session of their own like any other item. The difference is only how the session starts (below).
