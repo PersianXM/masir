@@ -1,39 +1,155 @@
-# masir (مسیر)
+<p align="center">
+  <img src="assets/readme/banner.svg" alt="masir — a living plan for every multi-step project, kept by Claude Code" width="100%">
+</p>
 
-A [Claude Code](https://claude.com/claude-code) skill that keeps one living plan file per multi-step project, so the main plan never gets lost when the work branches into side tasks.
+<p align="center">
+  <a href="https://claude.com/claude-code"><img alt="Claude Code skill" src="https://img.shields.io/badge/Claude_Code-skill-D97757?style=flat-square&labelColor=141413"></a>
+  <img alt="Python 3, standard library only" src="https://img.shields.io/badge/Python_3-standard_library_only-6B7F4E?style=flat-square&labelColor=141413">
+  <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-87867F?style=flat-square&labelColor=141413">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-C27C3E?style=flat-square&labelColor=141413"></a>
+</p>
 
-یک skill برای Claude Code که برای هر پروژهٔ چندمرحله‌ای یک فایل پلن زنده نگه می‌دارد، تا وقتی کار شاخه‌های فرعی پیدا می‌کند، پلن اصلی گم نشود.
+<p align="center"><i><b>masir</b> (مسیر) is Persian for “path”: the way from where a project starts to where it has to end up.</i></p>
 
-## What it does
-- Keeps `docs/plans/<name>.md` in the project's repo: a fixed goal, the main plan with a status and evidence per item, side branches tagged with the step they came from, and what waits for the owner.
-- Answers "where are we?" («کجای پلنیم؟») from that file and `git log`.
-- Asks before a side task starts, and records it under its origin step.
-- Ticks items in the same commit as the work.
-- Draws the plan as cards: a self-contained RTL HTML page, or a widget inside the Claude desktop app with buttons to continue any item here or in a new session.
+---
 
-Status marks: `[x]` done, `[~]` in progress, `[ ]` not started, `[?]` waiting for an owner decision, `[!]` waiting for an owner action outside the program.
+## Why
+
+Long projects drift. A bug turns up halfway, a test needs a tool, a decision waits on someone, and a few sessions later nobody can say what is done, what is left, or who is holding things up.
+
+**masir** gives every multi-step project one plan file in its own repository, and teaches Claude Code to keep it honest:
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h4>One source of truth</h4>
+      <code>docs/plans/&lt;name&gt;.md</code> holds a fixed goal, the steps to reach it, and what waits on you. Every view is generated from it, never typed by hand.
+    </td>
+    <td width="33%" valign="top">
+      <h4>Progress from evidence</h4>
+      A step is ticked only when a commit, a test, a log or a real result proves it, in the same commit as the work.
+    </td>
+    <td width="33%" valign="top">
+      <h4>Growth stays visible</h4>
+      Work the goal needs becomes a new step, tagged <i>new</i> with its date. Work it does not need stays out of the plan.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h4>Decisions in plain words</h4>
+      Open questions start with “Your decision: …” and say what is to be chosen, with the evidence right after.
+    </td>
+    <td valign="top">
+      <h4>Continue any step</h4>
+      Every open item has two buttons: keep going in this conversation, or start a fresh session with a ready brief.
+    </td>
+    <td valign="top">
+      <h4>Close the loop</h4>
+      When a side session reports back, Claude checks the plan and the commit, then offers to archive that session.
+    </td>
+  </tr>
+</table>
+
+## See it
+
+Ask “where are we in the plan?” and Claude answers from the file. Ask for the cards and you get this inside the Claude desktop app:
+
+<p align="center">
+  <img src="assets/readme/widget-preview.svg" alt="The plan widget: a progress ring, a waiting-for-you line, and a step card whose open items have icon buttons" width="88%">
+</p>
+
+<p align="center"><sub>Shown in English here. The real views are right-to-left with Persian labels, the language this skill was first built for.</sub></p>
+
+The same plan can also be written out as a self-contained HTML page (`--html`) to open in any browser or share.
+
+## How it works
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#F0EEE6','primaryTextColor':'#141413','primaryBorderColor':'#D97757','lineColor':'#87867F','secondaryColor':'#FFFFFF','tertiaryColor':'#FAF9F5','fontFamily':'Georgia, serif'}}}%%
+flowchart LR
+  A["Plan file<br/>docs/plans/name.md"] --> B["plan_progress.py<br/>reads, never writes"]
+  B --> C["Text summary"]
+  B --> D["HTML card page"]
+  B --> E["Chat widget<br/>with buttons"]
+  E -- "continue here" --> F["This conversation"]
+  E -- "new session" --> G["Fresh session<br/>with a brief"]
+  F --> H["Work, then tick the step<br/>in the same commit"]
+  G --> H
+  H --> A
+```
+
+## Status marks
+
+| Mark | Meaning | Who moves it |
+|:---:|---|---|
+| `[x]` | Done and proven: code, test, log or a real result | Claude, with the evidence |
+| `[~]` | In progress or partly done | Claude |
+| `[ ]` | Not started | — |
+| `[?]` | Waiting for **your decision** (a choice, a number, a threshold) | You decide; a session prepares the options first |
+| `[!]` | Waiting for **your action** outside the program (a real test, keeping something running, handing over logs) | You act; a session reads the result |
+
+A plan file looks like this:
+
+```markdown
+# Plan: Checkout flow
+
+Last updated: 2026-12-12
+
+**Goal (fixed):** A customer can pay by card in under a minute, and a failed payment never charges twice.
+
+## Main plan
+- [x] **1. Cart and totals** (v1.0)
+- [~] **2. Payment form**
+  - [x] 2.1 Card fields and validation (v1.2)
+  - [x] 2.2 Test payment in the sandbox (log 2026-12-10)
+  - [ ] 2.3 Saved cards for returning customers
+  - [?] 2.4 Your decision: retry a declined card once, or never — 3 of 40 test declines passed on retry (new step from 2.2, 2026-12-12)
+```
 
 ## Install
+
 Clone it into your personal skills folder:
 
-```
+```bash
 git clone https://github.com/PersianXM/masir ~/.claude/skills/masir
 ```
 
-Or keep it elsewhere and link the folder into `~/.claude/skills/masir` (on Windows: `New-Item -ItemType Junction -Path $HOME\.claude\skills\masir -Target <folder>`).
+Or keep it anywhere and link the folder into `~/.claude/skills/masir`. On Windows:
+
+```powershell
+New-Item -ItemType Junction -Path $HOME\.claude\skills\masir -Target <folder>
+```
 
 ## Use
-```
+
+Talk to Claude Code as usual. The skill starts on its own when a project has a plan, or call it by name:
+
+```text
 /masir make a plan for <project>. Goal: <one sentence>
+/masir where are we?
 /masir show the plan cards
 ```
 
+The script also runs on its own:
+
+```bash
+python scripts/plan_progress.py docs/plans/<name>.md              # text summary
+python scripts/plan_progress.py docs/plans/<name>.md --json       # numbers for other tools
+python scripts/plan_progress.py docs/plans/<name>.md --html out.html
+python scripts/plan_progress.py docs/plans/<name>.md --widget widget.html
+```
+
 ## Files
+
 | Path | Purpose |
 |---|---|
-| `SKILL.md` | What Claude does and when. |
-| `assets/plan-template.md` | The plan file layout (Persian headings; the script finds sections by them). |
-| `scripts/plan_progress.py` | Reads a plan: text summary, `--json`, `--html` card page, `--widget` chat widget. Standard library only, read-only on the plan. |
+| [`SKILL.md`](SKILL.md) | What Claude does and when: creating a plan, answering “where are we?”, new work mid-way, starting sessions, closing the loop. |
+| [`assets/plan-template.md`](assets/plan-template.md) | The plan file layout. Headings are Persian by default; the script also reads `## Main plan`, `## Where we are` and `## Waiting for the owner`. |
+| [`scripts/plan_progress.py`](scripts/plan_progress.py) | Reads a plan and prints a summary, `--json`, an `--html` page or a `--widget`. Standard library only; never changes the plan. |
+| `assets/readme/` | The images on this page. |
 
 ## License
-MIT — see [LICENSE](LICENSE).
+
+MIT, see [LICENSE](LICENSE).
+
+<p align="center"><sub>Built for <a href="https://claude.com/claude-code">Claude Code</a>. Not an official Anthropic project.</sub></p>
