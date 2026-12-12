@@ -16,7 +16,7 @@ Write the plan in the user's language (Persian for a Persian-speaking owner; kee
 - `[?]` waiting for an owner **decision** (a choice, numbers, a threshold). A session can prepare it: analyse the data, lay out the options with evidence, then ask.
 - `[!]` waiting for an owner **action** outside the program (a real order or cancel, keeping the app running to collect data, handing over logs, a manual test). Only the owner can do it; afterwards a session takes their result and goes on.
 
-Wording of `[?]` and `[!]` items (the owner reads them in the «منتظر شما» card, often without the rest of the plan):
+Wording of `[?]` and `[!]` items (the owner often reads them without the rest of the plan):
 - Start with what is asked, in plain words a non-programmer understands: «تصمیم شما: <what to choose>» or «کار شما: <what to do>». Never a bare label such as «عدد ۱ از مالک», «سؤال ۲» or «مورد باز»: the label says who and which number, not what.
 - Then, after « — », one short line of why or what is known so far (the evidence, a recommendation, «احتمالاً لازم نیست»). Code names, log fields and versions go there or in brackets, never in the opening words.
 - For `[!]` say where the result will show, so the next session can check it (a log record, a file, a screen).
@@ -67,7 +67,7 @@ When the user wants to see the plan inside the conversation, or to pick an item 
    | `[?]` decision | «تصمیم در جلسهٔ جدید» (`ti-scale`, brick red) | «پلن <name> — مورد <id>: تصمیم را در یک جلسهٔ جدید بگیریم: <text>» / «…: تصمیم را همین‌جا بگیریم: …» |
    | `[!]` owner action | «انجام دادم، ادامه در جلسهٔ جدید» (`ti-checks`, rust) | «پلن <name> — مورد <id> را انجام دادم؛ در یک جلسهٔ جدید ادامه بده: <text>» / «… انجام دادم؛ همین‌جا ادامه بده: …» |
 
-   A card «منتظر شما» at the top lists every `[?]` (تصمیم‌ها) and `[!]` (کارهای شما) item; their buttons are in their step's card. Steps marked «گام تازه» carry a small «تازه» tag.
+   The header has one line «منتظر شما: N تصمیم · M کار» counting the `[?]` and `[!]` items; the items themselves appear only once, in their step's card with their buttons (no separate list that repeats them). Steps marked «گام تازه» carry a small «تازه» tag.
    An old plan's «شاخه‌های فرعی» items still show (a ✓ chip when done, a row with buttons when not) until the plan is moved to the new form.
 4. A decision or an owner's result very often leads to a code change, so both get a session of their own like any other item. The difference is only how the session starts (below).
 

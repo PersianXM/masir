@@ -390,25 +390,13 @@ def render_widget(plan):
         cards.append('<div class="card"><div class="ttl">شاخه‌های فرعی</div>'
                      f'<ul class="sub">{loose_open}</ul></div>')
     now = e(short_now(plan["now"]))
-    wait_card = ""
-    groups = []
-    for status, title, icon in (("wait", "تصمیم‌ها", "ti-user-question c-w"),
-                                ("act", "کارهای شما", "ti-hand-finger c-a")):
-        items = []
-        for lf in [*leaves(plan["main"]), *leaves(plan["side"])]:
-            if lf["status"] == status:
-                items.append(lf)
-        if items:
-            rows = "".join(f'<li><i class="ti {icon}" aria-hidden="true"></i>'
-                           f'<span class="tx">{e(plain(new_step(lf["text"])[0]))}</span></li>' for lf in items)
-            groups.append((title, len(items), rows, " a" if status == "act" else ""))
-    if groups:
-        n_all = sum(g[1] for g in groups)
-        body = "".join(f'<div class="grp{gc}">{t} ({fa(k)})</div><ul class="sub">{r}</ul>'
-                       for t, k, r, gc in groups)
-        wait_card = (f'<div class="card w"><div class="ttl">منتظر شما'
-                     f'<span class="pill w">{fa(n_all)} مورد</span></div>{body}'
-                     f'<div class="meta">دکمه‌های هر مورد در کارت مرحلهٔ خودش است.</div></div>')
+    # one header line instead of a card that repeated the items (their rows and buttons are in the step cards)
+    nw_all = [*leaves(plan["main"]), *leaves(plan["side"])]
+    n_dec = sum(1 for lf in nw_all if lf["status"] == "wait")
+    n_act = sum(1 for lf in nw_all if lf["status"] == "act")
+    parts = ([f'<span class="c-w"><i class="ti ti-user-question" aria-hidden="true"></i> {fa(n_dec)} تصمیم</span>'] if n_dec else []) + \
+            ([f'<span class="c-a"><i class="ti ti-hand-finger" aria-hidden="true"></i> {fa(n_act)} کار</span>'] if n_act else [])
+    wait_line = (f'<div class="wl">منتظر شما: {" · ".join(parts)}</div>' if parts else "")
     return f"""<h2 class="sr-only">پلن {e(pname)}: {fa(tot['done'])} از {fa(tot['total'])} انجام، با دکمهٔ ادامه برای هر کار باقی‌مانده</h2>
 <style>
 .pp{{direction:rtl;font-size:14px;line-height:1.6;padding:.5rem 0;--m-done:#6B7F4E;--m-doing:#C27C3E;--m-dec:#B5453A;--m-act:#A0553A;--m-acc:#D97757;--m-neu:#87867F}}
@@ -417,6 +405,7 @@ def render_widget(plan):
 .pp .hd{{display:flex;align-items:center;gap:16px;margin-bottom:14px}}
 .pp .k{{font-size:12px;color:var(--text-secondary)}}.pp .v{{font-size:18px;font-weight:500}}
 .pp .now{{margin-top:4px;font-size:13px;color:var(--text-primary)}}
+.pp .wl{{margin-top:4px;font-size:13px;color:var(--text-secondary);display:flex;gap:6px;align-items:center;flex-wrap:wrap}}.pp .wl span{{display:inline-flex;align-items:center;gap:3px}}
 .pp .card{{border:.5px solid var(--border);border-radius:12px;padding:10px 14px;margin-bottom:10px;background:var(--surface-2)}}
 .pp .card.go{{border-color:var(--m-doing)}}.pp .card.w{{border-color:var(--m-dec)}}.pp .card.a{{border-color:var(--m-act)}}
 .pp .ttl{{display:flex;align-items:center;gap:8px;font-weight:500}}
@@ -450,8 +439,8 @@ def render_widget(plan):
 <div class="pp"><div class="hd">
 <svg width="76" height="76" viewBox="0 0 64 64" role="img" style="flex:none"><title>پیشرفت</title><desc>{fa(tot['pct'])} درصد</desc><circle cx="32" cy="32" r="27" fill="none" stroke="var(--bg-neutral)" stroke-width="6"/><circle cx="32" cy="32" r="27" fill="none" stroke="var(--m-done)" stroke-width="6" stroke-linecap="round" stroke-dasharray="{circ*tot['pct']/100:.1f} {circ:.1f}" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" style="font-size:14px;font-weight:500;fill:var(--text-primary)">{fa(tot['pct'])}٪</text></svg>
 <div style="min-width:0"><div class="v">{e(plan["title"])}</div><div class="k">{fa(tot['done'])} از {fa(tot['total'])} انجام{new_line} · به‌روز: {e(short_date(plan["updated"]))}</div>
-{f'<div class="now"><i class="ti ti-map-pin" aria-hidden="true"></i> {now}</div>' if now else ''}</div></div>
-{wait_card}{''.join(cards)}
+{f'<div class="now"><i class="ti ti-map-pin" aria-hidden="true"></i> {now}</div>' if now else ''}{wait_line}</div></div>
+{''.join(cards)}
 <div class="lg"><span><i class="ti ti-message-2" aria-hidden="true"></i>همین‌جا</span><span style="color:var(--m-acc)"><i class="ti ti-external-link" aria-hidden="true"></i>جلسهٔ جدید</span><span style="color:var(--m-dec)"><i class="ti ti-scale" aria-hidden="true"></i>تصمیم در جلسهٔ جدید</span><span style="color:var(--m-act)"><i class="ti ti-checks" aria-hidden="true"></i>انجام دادم، جلسهٔ جدید</span></div></div>"""
 
 
