@@ -1,11 +1,11 @@
 ---
 name: masir
-description: Keeps one living plan file per multi-step project (docs/plans/NAME.md) so the main plan never gets lost in side branches. Use when the user asks to make or update a project plan, asks where a project stands (for example "where are we in the plan", «کجای پلنیم؟», «چی مونده؟», «چه کارهایی انجام شده؟»), wants the plan tree or roadmap view, clicks a plan item button («ادامه در جلسهٔ جدید», «تصمیم در جلسهٔ جدید», «انجام دادم، ادامه در جلسهٔ جدید» or «همین‌جا»; messages starting «پلن … — مورد …»), when work on a project that has a plan file finishes a step, or when a new side task shows up in the middle of planned work.
+description: Keeps one living plan file per multi-step project (docs/plans/NAME.md) so the way from start to goal never gets lost while work grows. Use when the user asks to make or update a project plan, asks where a project stands (for example "where are we in the plan", «کجای پلنیم؟», «چی مونده؟», «چه کارهایی انجام شده؟»), wants the plan tree or roadmap view, clicks a plan item button («ادامه در جلسهٔ جدید», «تصمیم در جلسهٔ جدید», «انجام دادم، ادامه در جلسهٔ جدید» or «همین‌جا»; messages starting «پلن … — مورد …»), when work on a project that has a plan file finishes a step, or when new work shows up in the middle of planned work.
 ---
 
 # Masir (مسیر) — project plan
 
-One Markdown file per project, in the project's repo at `docs/plans/<name>.md` (kebab-case name, e.g. `checkout-flow.md`). It holds a fixed goal, the main plan, side branches with the step each came from, and what waits for the owner. The file is the single source of truth; every view (tree, cards, percentages) is generated from it, never typed by hand.
+One Markdown file per project, in the project's repo at `docs/plans/<name>.md` (kebab-case name, e.g. `checkout-flow.md`). It holds a fixed goal, the plan (every step needed to reach the goal, including steps found along the way), and what waits for the owner. The file is the single source of truth; every view (tree, cards, percentages) is generated from it, never typed by hand.
 
 Write the plan in the user's language (Persian for a Persian-speaking owner; keep code names, versions and paths in Latin). Use the headings from `assets/plan-template.md` exactly: `scripts/plan_progress.py` finds sections by them.
 
@@ -25,18 +25,25 @@ Wording of `[?]` and `[!]` items (the owner reads them in the «منتظر شم�
 
 Every item ends with its evidence in parentheses: version, commit, date, or file.
 
+A step that was not in the first plan but turned out to be needed on the way ends with «(گام تازه، YYYY-MM-DD)», optionally «(گام تازه از ۲.۹، YYYY-MM-DD)». The views show a small «تازه» tag on it and count such steps in the header, so the plan's growth stays visible.
+
 ## 1. Create a plan
 1. Ask for the project name and its one-sentence goal if they are not clear. The goal is fixed after this.
 2. Build the history from real sources: `git log --oneline`, the changelog, module docs, handoff notes, memory files. Never invent steps or statuses.
-3. Copy `assets/plan-template.md` to `docs/plans/<name>.md` and fill it: 3 to 6 main steps, sub-steps under them, side branches separately with their origin step («— از ۲.۸» / "— from 2.8").
+3. Copy `assets/plan-template.md` to `docs/plans/<name>.md` and fill it: 3 to 6 main steps and the sub-steps under them. Work in the history that did not serve the goal stays out of the plan (it is in the changelog).
 4. If the project has a `CLAUDE.md`, add once: a routing row pointing to `docs/plans/`, and to the change workflow "update the plan in the same change".
 5. Run `python <skill-dir>/scripts/plan_progress.py docs/plans/<name>.md` and show the summary. Tell the user which parts of the main plan you inferred and ask them to correct it.
 
 ## 2. "Where are we?"
 Read the plan file (and `git log` since its «آخرین به‌روزرسانی» date to catch work not ticked yet). Run the script for the numbers. Answer in a few lines: done, current position, what is left, what waits for the user. If commits after the last update are not in the plan, say so and offer to add them.
 
-## 3. A side task shows up mid-work
-Before starting it, tell the user in one line: «این شاخهٔ فرعی است و از مرحلهٔ N بیرون می‌زند». Let them choose: do it now, park it in «شاخه‌های فرعی», or run it in its own session. Then record it under «شاخه‌های فرعی» with its origin step. Never let a side task silently replace a main step. Changing the main plan needs the user's decision.
+## 3. New work shows up mid-work
+The plan holds only steps toward the goal; there is no «side branches» section. Ask one question: is this work needed to reach the goal?
+- **Needed** (a bug that blocks the goal, a missing piece, a decision the next step depends on): it is a step. Tell the user in one line: «این کار برای رسیدن به هدف لازم است؛ گام تازهٔ N.M زیر مرحلهٔ N می‌شود». Add it under the step it came from with the next free number and «(گام تازه، YYYY-MM-DD)», then let the user choose: do it now, later, or in its own session. Progress goes down a little; that is the honest number.
+- **Not needed for this goal** (a tool, a tidy-up, another feature released at the same time): it does not enter this plan. Record it where the project records such work (changelog, known issues), or give it its own plan if it is large. Say so in one line.
+- Never let new work silently replace a step. Removing or replacing an existing step needs the user's decision.
+
+Old plans may still have a «شاخه‌های فرعی» section. When you touch one, offer to move it: needed items become new steps (with their origin and date), the rest leave the plan. Show the list first; move only on the user's yes.
 
 ## 4. End of a task
 In the same change (same commit) as the work: tick the items with their evidence, move «الان کجاییم», update the Mermaid tree's classes, update «آخرین به‌روزرسانی», and run the script to check the file still parses.
@@ -46,7 +53,7 @@ Keep the two header lines short, because the views show them at the top:
 - «الان کجاییم»: the first line is one plain sentence of at most about 12 words that a non-programmer understands, e.g. «منتظر دو تصمیم شما در مرحلهٔ ۳». No code names, numbers or log fields in it. Details, if needed, go in short bullets below it; the views show only the first sentence.
 
 ## 5. Tree or card view
-Run `python <skill-dir>/scripts/plan_progress.py docs/plans/<name>.md --html <out.html>`. It writes a self-contained RTL page: a progress ring, one card per main step with its bar and sub-items, side branches under the step they came from, and a legend. Put the output in the scratchpad or a folder the user can open, and send or show it. `--json` gives the numbers for other uses. Do not hand-type percentages anywhere.
+Run `python <skill-dir>/scripts/plan_progress.py docs/plans/<name>.md --html <out.html>`. It writes a self-contained RTL page: a progress ring, one card per main step with its bar and sub-items, and a legend. Put the output in the scratchpad or a folder the user can open, and send or show it. `--json` gives the numbers for other uses. Do not hand-type percentages anywhere.
 
 ## 6. Clickable view in the chat (continue an item here or in a new session)
 When the user wants to see the plan inside the conversation, or to pick an item to work on:
@@ -60,14 +67,14 @@ When the user wants to see the plan inside the conversation, or to pick an item 
    | `[?]` decision | «تصمیم در جلسهٔ جدید» (`ti-scale`, brick red) | «پلن <name> — مورد <id>: تصمیم را در یک جلسهٔ جدید بگیریم: <text>» / «…: تصمیم را همین‌جا بگیریم: …» |
    | `[!]` owner action | «انجام دادم، ادامه در جلسهٔ جدید» (`ti-checks`, rust) | «پلن <name> — مورد <id> را انجام دادم؛ در یک جلسهٔ جدید ادامه بده: <text>» / «… انجام دادم؛ همین‌جا ادامه بده: …» |
 
-   A card «منتظر شما» at the top lists every `[?]` (تصمیم‌ها) and `[!]` (کارهای شما) item, side branches included; their buttons are in their step's card.
-   Side branches: a done one is a small ✓ chip under its origin step's card. One that is not done gets a full row in that card (status icon, a «فرعی» tag, both buttons; message «پلن <name> — مورد فرعی از <origin>: …»); one with no origin step goes in a «شاخه‌های فرعی» card. Tag every side branch «— از N.M» so it lands under the right step.
+   A card «منتظر شما» at the top lists every `[?]` (تصمیم‌ها) and `[!]` (کارهای شما) item; their buttons are in their step's card. Steps marked «گام تازه» carry a small «تازه» tag.
+   An old plan's «شاخه‌های فرعی» items still show (a ✓ chip when done, a row with buttons when not) until the plan is moved to the new form.
 4. A decision or an owner's result very often leads to a code change, so both get a session of their own like any other item. The difference is only how the session starts (below).
 
 ### «همین‌جا» message
 1. Check the item as in the new-session flow below: if it is `[x]`, or depends on unfinished items or a live event, say so in one line before working. A decision or owner-action item starts here the same way the new session would (step 3 below).
 2. If the item is clearly large (many files, a new feature, hours of work) or this conversation is already long, say so in one line and suggest the new-session button; go on here if the user insists.
-3. Otherwise work on it here, following the project's `CLAUDE.md`. At the end, tick the item in the plan with its evidence in the same commit (section 4), and treat any side task by section 3.
+3. Otherwise work on it here, following the project's `CLAUDE.md`. At the end, tick the item in the plan with its evidence in the same commit (section 4), and treat any new work by section 3.
 
 ### «جلسهٔ جدید» message
 When it arrives (it is the user's own request, sent by them), the user has already chosen where the work happens: start the new session in this same turn. Do not hold the discussion here. This conversation only checks, briefs and starts; every question about the item is asked in the new session.
@@ -85,7 +92,7 @@ When it arrives (it is the user's own request, sent by them), the user has alrea
    - the docs and code to read first (the item's module doc, the project `CLAUDE.md` routing);
    - what done looks like for this item, and the project's own rules from its `CLAUDE.md` (tests, safety rules, branch and commit rules);
    - «at the end, tick this item in `docs/plans/<name>.md` with its evidence, in the same commit, and report what is left»;
-   - «if a side task shows up, ask the owner before starting it and record it under «شاخه‌های فرعی»».
+   - «if new work shows up: if it is needed for the goal, ask the owner, then add it as a new step under this step with «(گام تازه، date)»; if not, do not add it to the plan».
 5. Start it with `start_session`: `initiation` "user_asked", `context` "fresh", a short title naming the item (Persian if the owner names sessions in Persian). Branch and worktree: follow the project's rules (a project that commits straight to main gets `use_worktree: false`; then tell the brief to touch only this item's files and to check `git status` before committing).
 6. Reply in one or two lines with a link to the new session. When its report comes back, check the plan file and the commit before telling the user the item is done.
 7. Then close the loop on that session:
@@ -95,5 +102,5 @@ When it arrives (it is the user's own request, sent by them), the user has alrea
 
 ## Rules
 - The plan states only what code, tests or logs prove, like any other doc in the project.
-- Keep the Mermaid tree small: goal, main steps, the current sub-steps, side branches. Details live in the lists.
+- Keep the Mermaid tree small: goal, main steps, the current sub-steps. Details live in the lists.
 - One plan per project. A project that ends gets `وضعیت: بسته` under its goal; keep the file as history.

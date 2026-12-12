@@ -149,9 +149,30 @@ def step_state(step, c):
     return "todo"
 
 
+NEW_TAG = re.compile(r"\s*\((?:گام تازه|new step)([^()]*)\)")
+
+
+def new_step(text):
+    """('text without the tag', 'from 2.9, 2026-12-12') for a step found on the way, else (text, None)."""
+    m = NEW_TAG.search(text)
+    if not m:
+        return text, None
+    return (text[:m.start()] + text[m.end():]).strip(), m.group(1).strip(" ،,")
+
+
+def count_new(nodes):
+    n = 0
+    for x in nodes:
+        n += 1 if new_step(x["text"])[1] is not None else 0
+        n += count_new(x["children"])
+    return n
+
+
 def sub_li(n, depth=0):
     e = html.escape
-    out = f'<li class="s-{n["status"]}" style="margin-right:{depth*16}px"><b>{ICON[n["status"]]}</b>{e(n["text"])}</li>'
+    txt, nw = new_step(n["text"])
+    badge = f' <span class="nw" title="{e(nw)}">تازه</span>' if nw is not None else ""
+    out = f'<li class="s-{n["status"]}" style="margin-right:{depth*16}px"><b>{ICON[n["status"]]}</b>{e(txt)}{badge}</li>'
     for ch in n["children"]:
         out += sub_li(ch, depth + 1)
     return out
@@ -160,6 +181,8 @@ def sub_li(n, depth=0):
 def render_html(plan):
     e = html.escape
     tot = count(plan["main"])
+    k = count_new(plan["main"])
+    new_line = f" · {fa(k)} گام در حین کار اضافه شد" if k else ""
     by_step = {}
     loose = []
     for b in plan["side"]:
@@ -215,6 +238,7 @@ body{{margin:0;background:var(--bg);color:var(--tx);font:15px/1.7 Vazirmatn,"Seg
 .pb{{height:5px;border-radius:3px;background:var(--ln);margin:10px 0 4px;overflow:hidden}}.pb i{{display:block;height:100%;background:var(--ok)}}
 .meta{{font-size:12px;color:var(--mut)}}
 .sub{{list-style:none;margin:8px 0 0;padding:0;font-size:14px}}.sub li{{display:flex;gap:8px;padding:2px 0;color:var(--mut)}}
+.nw{{font-size:11px;padding:0 7px;border-radius:9px;background:var(--acbg);color:var(--ac)}}
 .sub b{{width:16px;flex:none;text-align:center}}.s-done b{{color:var(--ok)}}.s-doing b{{color:var(--go)}}.s-wait b,.c-wait li b{{color:var(--w)}}.s-act b{{color:var(--a)}}
 .br{{margin-top:10px;padding:6px 10px;border:1px dashed var(--ac);border-radius:8px;font-size:12px;color:var(--ac);display:flex;gap:6px;flex-wrap:wrap}}
 .br span{{background:var(--acbg);padding:1px 8px;border-radius:10px}}.br .b-done:after{{content:" ✓"}}
@@ -225,7 +249,7 @@ body{{margin:0;background:var(--bg);color:var(--tx);font:15px/1.7 Vazirmatn,"Seg
 <circle cx="32" cy="32" r="27" fill="none" stroke="var(--ok)" stroke-width="6" stroke-linecap="round" stroke-dasharray="{circ*tot['pct']/100:.1f} {circ:.1f}" transform="rotate(-90 32 32)"/>
 <text x="32" y="37" text-anchor="middle" font-size="14" font-weight="600" fill="var(--tx)">{fa(tot['pct'])}٪</text></svg>
 <div><h1>{e(plan["title"])}</h1><div class="k">{e(plan["goal"])}</div>
-<div class="k">{fa(tot['done'])} از {fa(tot['total'])} زیرمرحله انجام · {e(plan["updated"])}</div></div>
+<div class="k">{fa(tot['done'])} از {fa(tot['total'])} زیرمرحله انجام{new_line} · {e(plan["updated"])}</div></div>
 {f'<div class="now">الان: {now}</div>' if now else ''}
 </div>
 <div class="tl">{''.join(cards)}</div>{loose_html}{wait_html}
@@ -313,6 +337,10 @@ def w_item(n, pid, pname, depth=0, side=None):
                f'title="{label}" aria-label="{label}" '
                f'onclick="sendPrompt(this.dataset.p)"><i class="ti {ico}" aria-hidden="true"></i></button></span>')
     tag = '<span class="sb">فرعی</span>' if side is not None and depth == 0 else ""
+    shown, nw = new_step(n["text"])
+    if nw is not None:
+        tag += f'<span class="nw" title="{e("گام تازه " + nw)}">تازه</span>'
+    n = {**n, "text": shown}
     out = (f'<li style="padding-right:{depth*16}px"><i class="ti {icon}" aria-hidden="true"></i>{tag}'
            f'<span class="tx">{e(plain(n["text"].split(" — ")[0] if n["status"] == "done" else n["text"]))}</span>{act}</li>')
     for ch in n["children"]:
@@ -325,6 +353,8 @@ def render_widget(plan):
     e = html.escape
     pname = plan_name(plan)
     tot = count(plan["main"])
+    k = count_new(plan["main"])
+    new_line = f" · {fa(k)} گام در حین کار اضافه شد" if k else ""
     by_step, loose = {}, []
     for b in plan["side"]:
         o = origin_step(b["text"])
@@ -370,7 +400,7 @@ def render_widget(plan):
                 items.append(lf)
         if items:
             rows = "".join(f'<li><i class="ti {icon}" aria-hidden="true"></i>'
-                           f'<span class="tx">{e(plain(lf["text"]))}</span></li>' for lf in items)
+                           f'<span class="tx">{e(plain(new_step(lf["text"])[0]))}</span></li>' for lf in items)
             groups.append((title, len(items), rows, " a" if status == "act" else ""))
     if groups:
         n_all = sum(g[1] for g in groups)
@@ -400,6 +430,7 @@ def render_widget(plan):
 .pp .sub .tx{{flex:1}}.pp .sub .ti{{font-size:15px;flex:none}}
 .pp .c-ok{{color:var(--m-done)}}.pp .c-go{{color:var(--m-doing)}}.pp .c-w{{color:var(--m-dec)}}.pp .c-a{{color:var(--m-act)}}.pp .c-td{{color:var(--m-neu)}}
 .pp .acts{{flex:none;display:flex;gap:6px}}
+.pp .nw{{flex:none;font-size:11px;padding:0 7px;border-radius:9px;background:color-mix(in srgb,var(--m-acc) 14%,transparent);color:var(--m-acc)}}
 .pp .sb{{flex:none;font-size:11px;padding:0 7px;border-radius:9px;border:.5px dashed var(--m-acc);color:var(--m-acc)}}
 .pp button.ib{{width:30px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius);cursor:pointer}}
 .pp button.ib .ti{{font-size:17px}}
@@ -418,7 +449,7 @@ def render_widget(plan):
 </style>
 <div class="pp"><div class="hd">
 <svg width="76" height="76" viewBox="0 0 64 64" role="img" style="flex:none"><title>پیشرفت</title><desc>{fa(tot['pct'])} درصد</desc><circle cx="32" cy="32" r="27" fill="none" stroke="var(--bg-neutral)" stroke-width="6"/><circle cx="32" cy="32" r="27" fill="none" stroke="var(--m-done)" stroke-width="6" stroke-linecap="round" stroke-dasharray="{circ*tot['pct']/100:.1f} {circ:.1f}" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" style="font-size:14px;font-weight:500;fill:var(--text-primary)">{fa(tot['pct'])}٪</text></svg>
-<div style="min-width:0"><div class="v">{e(plan["title"])}</div><div class="k">{fa(tot['done'])} از {fa(tot['total'])} انجام · به‌روز: {e(short_date(plan["updated"]))}</div>
+<div style="min-width:0"><div class="v">{e(plan["title"])}</div><div class="k">{fa(tot['done'])} از {fa(tot['total'])} انجام{new_line} · به‌روز: {e(short_date(plan["updated"]))}</div>
 {f'<div class="now"><i class="ti ti-map-pin" aria-hidden="true"></i> {now}</div>' if now else ''}</div></div>
 {wait_card}{''.join(cards)}
 <div class="lg"><span><i class="ti ti-message-2" aria-hidden="true"></i>همین‌جا</span><span style="color:var(--m-acc)"><i class="ti ti-external-link" aria-hidden="true"></i>جلسهٔ جدید</span><span style="color:var(--m-dec)"><i class="ti ti-scale" aria-hidden="true"></i>تصمیم در جلسهٔ جدید</span><span style="color:var(--m-act)"><i class="ti ti-checks" aria-hidden="true"></i>انجام دادم، جلسهٔ جدید</span></div></div>"""
