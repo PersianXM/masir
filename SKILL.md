@@ -16,6 +16,13 @@ Write the plan in the user's language (Persian for a Persian-speaking owner; kee
 - `[?]` waiting for an owner **decision** (a choice, numbers, a threshold). A session can prepare it: analyse the data, lay out the options with evidence, then ask.
 - `[!]` waiting for an owner **action** outside the program (a real order or cancel, keeping the app running to collect data, handing over logs, a manual test). Only the owner can do it; afterwards a session takes their result and goes on.
 
+Wording of `[?]` and `[!]` items (the owner reads them in the «منتظر شما» card, often without the rest of the plan):
+- Start with what is asked, in plain words a non-programmer understands: «تصمیم شما: <what to choose>» or «کار شما: <what to do>». Never a bare label such as «عدد ۱ از مالک», «سؤال ۲» or «مورد باز»: the label says who and which number, not what.
+- Then, after « — », one short line of why or what is known so far (the evidence, a recommendation, «احتمالاً لازم نیست»). Code names, log fields and versions go there or in brackets, never in the opening words.
+- For `[!]` say where the result will show, so the next session can check it (a log record, a file, a screen).
+- Examples: «تصمیم شما: سفارش چند ثانیه پیش از بازگشایی بررسی شود — …»; «کار شما: یک لغو واقعی با دکمهٔ جدید — نتیجه در لاگ `order/cancelResult`».
+- When you touch a plan whose `[?]`/`[!]` items are worded the old way, offer to reword them; reword only on the owner's yes.
+
 Every item ends with its evidence in parentheses: version, commit, date, or file.
 
 ## 1. Create a plan
