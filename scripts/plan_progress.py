@@ -111,9 +111,10 @@ def step_no(text):
 
 
 def origin_step(text):
-    m = re.search(r"(?:—|-)\s*(?:از|from)\s*(\d+)", norm(text))
+    """Origin item of a side branch: '2.9' from '— از ۲.۹' (or 'کنار ۲.۸'), else None."""
+    m = re.search(r"(?:—|-)\s*(?:از|from)\s*(\d+(?:\.\d+)*)", norm(text))
     if not m:
-        m = re.search(r"(?:کنار|beside)\s*(\d+)", norm(text))
+        m = re.search(r"(?:کنار|beside)\s*(\d+(?:\.\d+)*)", norm(text))
     return m.group(1) if m else None
 
 
@@ -163,7 +164,7 @@ def render_html(plan):
     loose = []
     for b in plan["side"]:
         o = origin_step(b["text"])
-        (by_step.setdefault(o[0], []) if o else loose).append(b)
+        (by_step.setdefault(o.split(".")[0], []) if o else loose).append(b)
     circ = 2 * 3.14159 * 27
     cards = []
     for s in plan["main"]:
@@ -275,18 +276,19 @@ def plan_name(plan):
     return re.sub(r"\s*\(.*?\)\s*$", "", t) or t
 
 
-def w_item(n, pid, pname, depth=0):
+def w_item(n, pid, pname, depth=0, side=None):
     """One sub-item row for the chat widget. Leaves that are not done get two buttons:
     «همین‌جا» (continue in this session) and «ادامه در جلسهٔ جدید» (start a new session)."""
     e = html.escape
-    iid = item_id(n["text"], pid)
+    iid = item_id(n["text"], pid) if side is None else pid
     icon = {"done": "ti-circle-check c-ok", "doing": "ti-clock c-go",
             "todo": "ti-circle c-td", "wait": "ti-user-question c-w",
             "act": "ti-hand-finger c-a"}[n["status"]]
     act = ""
     if not n["children"] and n["status"] != "done":
         short = n["text"] if len(n["text"]) <= 160 else n["text"][:157] + "…"
-        ref = f"پلن {pname} — مورد {iid.translate(FA)}"
+        ref = (f"پلن {pname} — مورد {iid.translate(FA)}" if side is None
+               else f"پلن {pname} — مورد فرعی{' از ' + side.translate(FA) if side else ''}")
         if n["status"] == "wait":
             new_p, here_p = (f"{ref}: تصمیم را در یک جلسهٔ جدید بگیریم: {short}",
                              f"{ref}: تصمیم را همین‌جا بگیریم: {short}")
@@ -310,10 +312,11 @@ def w_item(n, pid, pname, depth=0):
                f'<button class="ib go{kind}" data-p="{e(new_p)}" '
                f'title="{label}" aria-label="{label}" '
                f'onclick="sendPrompt(this.dataset.p)"><i class="ti {ico}" aria-hidden="true"></i></button></span>')
-    out = (f'<li style="padding-right:{depth*16}px"><i class="ti {icon}" aria-hidden="true"></i>'
+    tag = '<span class="sb">فرعی</span>' if side is not None and depth == 0 else ""
+    out = (f'<li style="padding-right:{depth*16}px"><i class="ti {icon}" aria-hidden="true"></i>{tag}'
            f'<span class="tx">{e(plain(n["text"].split(" — ")[0] if n["status"] == "done" else n["text"]))}</span>{act}</li>')
     for ch in n["children"]:
-        out += w_item(ch, iid, pname, depth + 1)
+        out += w_item(ch, iid, pname, depth + 1, side)
     return out
 
 
@@ -325,7 +328,7 @@ def render_widget(plan):
     by_step, loose = {}, []
     for b in plan["side"]:
         o = origin_step(b["text"])
-        (by_step.setdefault(o[0], []) if o else loose).append(b)
+        (by_step.setdefault(o.split(".")[0], []) if o else loose).append(b)
     circ = 2 * 3.14159 * 27
     pill = {"done": ("ok", "کامل"), "doing": ("go", "در حال کار"),
             "wait": ("w", "منتظر تصمیم شما"), "act": ("a", "منتظر اقدام شما"),
@@ -338,28 +341,33 @@ def render_widget(plan):
         subs = "".join(w_item(ch, no, pname) for ch in s["children"])
         if not s["children"] and st != "done":
             subs = w_item(s, no, pname)
-        brs = "".join(f'<span>{e(plain(b["text"].split(" (")[0].split(" — ")[0]))}'
-                      f'{" ✓" if b["status"] == "done" else ""}</span>'
-                      for b in by_step.get(no, []))
+        mine = by_step.get(no, [])
+        brs = "".join(f'<span>{e(plain(b["text"].split(" (")[0].split(" — ")[0]))} ✓</span>'
+                      for b in mine if b["status"] == "done")
+        open_br = "".join(w_item(b, no, pname, side=origin_step(b["text"])) for b in mine if b["status"] != "done")
         cls, label = pill[st]
         cards.append(
             f'<div class="card {cls}"><div class="ttl">{e(step_title(s["text"]))}'
             f'<span class="pill {cls}">{label}</span></div>'
             f'<div class="pb"><i style="width:{c["pct"]}%"></i></div>'
             f'<div class="meta">{fa(c["done"])} از {fa(c["total"])} انجام</div>'
-            + (f'<ul class="sub">{subs}</ul>' if subs and st != "done" else "")
+            + (f'<ul class="sub">{subs if st != "done" else ""}{open_br}</ul>'
+               if (subs and st != "done") or open_br else "")
             + (f'<div class="br"><i class="ti ti-git-branch" aria-hidden="true"></i>فرعی: {brs}</div>' if brs else "")
             + "</div>")
+    loose_open = "".join(w_item(b, "", pname, side="") for b in loose if b["status"] != "done")
+    if loose_open:
+        cards.append('<div class="card"><div class="ttl">شاخه‌های فرعی</div>'
+                     f'<ul class="sub">{loose_open}</ul></div>')
     now = e(short_now(plan["now"]))
     wait_card = ""
     groups = []
     for status, title, icon in (("wait", "تصمیم‌ها", "ti-user-question c-w"),
                                 ("act", "کارهای شما", "ti-hand-finger c-a")):
         items = []
-        for st in plan["main"]:
-            for lf in leaves([st]):
-                if lf["status"] == status:
-                    items.append(lf)
+        for lf in [*leaves(plan["main"]), *leaves(plan["side"])]:
+            if lf["status"] == status:
+                items.append(lf)
         if items:
             rows = "".join(f'<li><i class="ti {icon}" aria-hidden="true"></i>'
                            f'<span class="tx">{e(plain(lf["text"]))}</span></li>' for lf in items)
@@ -392,6 +400,7 @@ def render_widget(plan):
 .pp .sub .tx{{flex:1}}.pp .sub .ti{{font-size:15px;flex:none}}
 .pp .c-ok{{color:var(--m-done)}}.pp .c-go{{color:var(--m-doing)}}.pp .c-w{{color:var(--m-dec)}}.pp .c-a{{color:var(--m-act)}}.pp .c-td{{color:var(--m-neu)}}
 .pp .acts{{flex:none;display:flex;gap:6px}}
+.pp .sb{{flex:none;font-size:11px;padding:0 7px;border-radius:9px;border:.5px dashed var(--m-acc);color:var(--m-acc)}}
 .pp button.ib{{width:30px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius);cursor:pointer}}
 .pp button.ib .ti{{font-size:17px}}
 .pp button.go{{border:.5px solid var(--m-acc);background:color-mix(in srgb,var(--m-acc) 14%,transparent);color:var(--m-acc)}}
@@ -448,7 +457,9 @@ def main():
         for st in s["steps"]:
             print(f'  {st["done"]}/{st["total"]}  {st["step"]}')
         sd = s["side"]
-        print(f'  side branches: {sd["done"]}/{sd["total"]} done')
+        extra = "".join(f', {sd[k]} {t}' for k, t in (("wait", "waiting for an owner decision"),
+                         ("act", "waiting for an owner action")) if sd[k])
+        print(f'  side branches: {sd["done"]}/{sd["total"]} done{extra}')
         if a.html:
             print(f"wrote {a.html}")
     return 0

@@ -60,7 +60,8 @@ When the user wants to see the plan inside the conversation, or to pick an item 
    | `[?]` decision | «تصمیم در جلسهٔ جدید» (`ti-scale`, brick red) | «پلن <name> — مورد <id>: تصمیم را در یک جلسهٔ جدید بگیریم: <text>» / «…: تصمیم را همین‌جا بگیریم: …» |
    | `[!]` owner action | «انجام دادم، ادامه در جلسهٔ جدید» (`ti-checks`, rust) | «پلن <name> — مورد <id> را انجام دادم؛ در یک جلسهٔ جدید ادامه بده: <text>» / «… انجام دادم؛ همین‌جا ادامه بده: …» |
 
-   A card «منتظر شما» at the top lists every `[?]` (تصمیم‌ها) and `[!]` (کارهای شما) item; their buttons are in their step's card.
+   A card «منتظر شما» at the top lists every `[?]` (تصمیم‌ها) and `[!]` (کارهای شما) item, side branches included; their buttons are in their step's card.
+   Side branches: a done one is a small ✓ chip under its origin step's card. One that is not done gets a full row in that card (status icon, a «فرعی» tag, both buttons; message «پلن <name> — مورد فرعی از <origin>: …»); one with no origin step goes in a «شاخه‌های فرعی» card. Tag every side branch «— از N.M» so it lands under the right step.
 4. A decision or an owner's result very often leads to a code change, so both get a session of their own like any other item. The difference is only how the session starts (below).
 
 ### «همین‌جا» message
