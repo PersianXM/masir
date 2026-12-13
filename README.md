@@ -48,6 +48,12 @@ Long projects drift. A bug turns up halfway, a test needs a tool, a decision wai
       When a side session reports back, Claude checks the plan and the commit, then offers to archive that session.
     </td>
   </tr>
+  <tr>
+    <td colspan="3" valign="top">
+      <h4>A live page, no tokens per refresh</h4>
+      Open the plans in Claude's browser pane: the page redraws itself whenever the plan file changes, so watching progress never means rebuilding the chat widget. Its buttons copy the same messages, ready to paste into the conversation.
+    </td>
+  </tr>
 </table>
 
 ## See it
