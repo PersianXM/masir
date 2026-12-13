@@ -60,6 +60,16 @@ Ask “where are we in the plan?” and Claude answers from the file. Ask for th
 
 <p align="center"><sub>Shown in English here. The real views are right-to-left with Persian labels, the language this skill was first built for.</sub></p>
 
+### A live page that refreshes itself
+
+Rebuilding the chat widget after every change costs tokens. `scripts/plan_server.py` serves the same cards on `127.0.0.1`, ready to open in Claude's own browser pane:
+
+- the first page lists every plan in `docs/plans` with its progress;
+- each plan page checks its file every 2 seconds and redraws itself when the file changes, so a refresh costs nothing;
+- outside the chat a button cannot send a message, so it copies the message instead: paste it into the conversation and Claude carries on as if the button was clicked.
+
+It only reads the plans, and it listens on your own machine only.
+
 The same plan can also be written out as a self-contained HTML page (`--html`) to open in any browser or share.
 
 ## How it works
@@ -71,6 +81,7 @@ flowchart LR
   B --> C["Text summary"]
   B --> D["HTML card page"]
   B --> E["Chat widget<br/>with buttons"]
+  A -. "watched every 2 s" .-> L["Live page<br/>in the browser pane"]
   E -- "continue here" --> F["This conversation"]
   E -- "new session" --> G["Fresh session<br/>with a brief"]
   F --> H["Work, then tick the step<br/>in the same commit"]
@@ -137,7 +148,23 @@ python scripts/plan_progress.py docs/plans/<name>.md              # text summary
 python scripts/plan_progress.py docs/plans/<name>.md --json       # numbers for other tools
 python scripts/plan_progress.py docs/plans/<name>.md --html out.html
 python scripts/plan_progress.py docs/plans/<name>.md --widget widget.html
+python scripts/plan_server.py docs/plans --port 8765                 # live page: http://127.0.0.1:8765/
 ```
+
+To open the live page in Claude's browser pane, add it once to the project's `.claude/launch.json`:
+
+```json
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "masir-plans", "runtimeExecutable": "python",
+      "runtimeArgs": ["<skill-folder>/scripts/plan_server.py", "docs/plans", "--port", "8765"],
+      "port": 8765 }
+  ]
+}
+```
+
+Then ask Claude to open the live plan page.
 
 ## Files
 
@@ -146,6 +173,7 @@ python scripts/plan_progress.py docs/plans/<name>.md --widget widget.html
 | [`SKILL.md`](SKILL.md) | What Claude does and when: creating a plan, answering “where are we?”, new work mid-way, starting sessions, closing the loop. |
 | [`assets/plan-template.md`](assets/plan-template.md) | The plan file layout. Headings are Persian by default; the script also reads `## Main plan`, `## Where we are` and `## Waiting for the owner`. |
 | [`scripts/plan_progress.py`](scripts/plan_progress.py) | Reads a plan and prints a summary, `--json`, an `--html` page or a `--widget`. Standard library only; never changes the plan. |
+| [`scripts/plan_server.py`](scripts/plan_server.py) | Live page on `127.0.0.1`: every plan as cards that redraw themselves when the file changes; buttons copy their message. Standard library only, read-only. |
 | `assets/readme/` | The images on this page. |
 
 ## License
