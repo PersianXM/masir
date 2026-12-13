@@ -100,6 +100,15 @@ When it arrives (it is the user's own request, sent by them), the user has alrea
    - If something is still open there (a result expected from a later morning, a question waiting for the user, uncommitted work), do not offer to archive; say in one line what keeps it open.
    - This offer is the closing question, not a «کجای پلنیم؟» suggestion: the plan status already went into the reply.
 
+## 7. Live page in Claude's browser (no tokens per refresh)
+When the user wants to watch a plan without rebuilding the chat widget each time:
+1. In the project, add a `.claude/launch.json` configuration once (keep it out of git if `.claude/` is ignored):
+   `{"name": "masir-plans", "runtimeExecutable": "python", "runtimeArgs": ["<skill-dir>/scripts/plan_server.py", "docs/plans", "--port", "8765"], "port": 8765}`.
+2. Start it with the browser pane's `preview_start` (name `masir-plans`). The list page shows every plan with its progress; `/p/<name>` shows the same cards as the chat widget.
+3. The page checks the plan file every 2 seconds and redraws itself when it changes, so after work that updates the plan nothing has to be re-sent. Do not rebuild the chat widget just to refresh; point the user to the page instead.
+4. Outside Claude a button cannot send a message: it copies the same message to the clipboard, and the user pastes it in the conversation, which then follows section 6 as if the button were clicked.
+5. The server listens on 127.0.0.1 only and never writes the plan files. Icons come from the Tabler webfont on jsDelivr; offline they are missing but the page still works.
+
 ## Rules
 - The plan states only what code, tests or logs prove, like any other doc in the project.
 - Keep the Mermaid tree small: goal, main steps, the current sub-steps. Details live in the lists.
