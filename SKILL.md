@@ -35,7 +35,13 @@ A step that was not in the first plan but turned out to be needed on the way end
 5. Run `python <skill-dir>/scripts/plan_progress.py docs/plans/<name>.md` and show the summary. Tell the user which parts of the main plan you inferred and ask them to correct it.
 
 ## 2. "Where are we?"
-Read the plan file (and `git log` since its «آخرین به‌روزرسانی» date to catch work not ticked yet). Run the script for the numbers. Answer in a few lines: done, current position, what is left, what waits for the user. If commits after the last update are not in the plan, say so and offer to add them.
+The default answer is the live page (section 7), not a text report, whenever the browser pane tools (`preview_start`, `navigate`) are available:
+1. Read the plan file and `git log` since its «آخرین به‌روزرسانی» date, to catch work not ticked yet.
+2. Make sure the project's `.claude/launch.json` has the `masir-plans` entry (section 7); add it if missing.
+3. `preview_start` with name `masir-plans` (it reuses a running server), then `navigate` to `http://localhost:8765/p/<name>`. With several plans and no clear one, open the list page `/` instead. If `show_pane` is available, bring the browser pane forward.
+4. In the chat write only two or three lines: which plan is open in the browser pane, the one-line position (done of total, what waits for the user), and any commits after the last update that are not in the plan, with an offer to add them. Do not repeat the plan in text: the page shows it and keeps itself current.
+
+Answer in text (a few lines: done, current position, what is left, what waits for the user) only when there is no browser pane (terminal or CLI), the server cannot start, or the user asks for text.
 
 ## 3. New work shows up mid-work
 The plan holds only steps toward the goal; there is no «side branches» section. Ask one question: is this work needed to reach the goal?
@@ -101,7 +107,7 @@ When it arrives (it is the user's own request, sent by them), the user has alrea
    - This offer is the closing question, not a «کجای پلنیم؟» suggestion: the plan status already went into the reply.
 
 ## 7. Live page in Claude's browser (no tokens per refresh)
-When the user wants to watch a plan without rebuilding the chat widget each time:
+This is the default view for status questions (section 2), and for any time the user wants to watch a plan without rebuilding the chat widget:
 1. In the project, add a `.claude/launch.json` configuration once (keep it out of git if `.claude/` is ignored):
    `{"name": "masir-plans", "runtimeExecutable": "python", "runtimeArgs": ["<skill-dir>/scripts/plan_server.py", "docs/plans", "--port", "8765"], "port": 8765}`.
 2. Start it with the browser pane's `preview_start` (name `masir-plans`). The list page shows every plan with its progress; `/p/<name>` shows the same cards as the chat widget.
