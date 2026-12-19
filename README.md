@@ -58,7 +58,7 @@ Long projects drift. A bug turns up halfway, a test needs a tool, a decision wai
 
 ## See it
 
-Ask “where are we in the plan?” and Claude answers from the file. Ask for the cards and you get this inside the Claude desktop app:
+Ask “where are we in the plan?” and Claude opens the plan's live page in its browser pane (below), with two or three lines in the chat: where you stand, and any commits the plan does not show yet. Ask for the cards in the chat and you get this inside the Claude desktop app:
 
 <p align="center">
   <img src="assets/readme/widget-preview.svg" alt="The plan widget: a progress ring, a waiting-for-you line, and a step card whose open items have icon buttons" width="88%">
@@ -68,13 +68,13 @@ Ask “where are we in the plan?” and Claude answers from the file. Ask for th
 
 ### A live page that refreshes itself
 
-Rebuilding the chat widget after every change costs tokens. `scripts/plan_server.py` serves the same cards on `127.0.0.1`, ready to open in Claude's own browser pane:
+This is what “where are we?” opens by default. Rebuilding the chat widget after every change costs tokens, so `scripts/plan_server.py` serves the same cards on `127.0.0.1`, in Claude's own browser pane:
 
 - the first page lists every plan in `docs/plans` with its progress;
 - each plan page checks its file every 2 seconds and redraws itself when the file changes, so a refresh costs nothing;
 - outside the chat a button cannot send a message, so it copies the message instead: paste it into the conversation and Claude carries on as if the button was clicked.
 
-It only reads the plans, and it listens on your own machine only.
+It only reads the plans, and it listens on your own machine only. Where there is no browser pane (Claude Code in a terminal), or when you ask for text, Claude answers in a few lines instead.
 
 The same plan can also be written out as a self-contained HTML page (`--html`) to open in any browser or share.
 
@@ -84,10 +84,11 @@ The same plan can also be written out as a self-contained HTML page (`--html`) t
 %%{init: {'theme':'base','themeVariables':{'primaryColor':'#F0EEE6','primaryTextColor':'#141413','primaryBorderColor':'#D97757','lineColor':'#87867F','secondaryColor':'#FFFFFF','tertiaryColor':'#FAF9F5','fontFamily':'Georgia, serif'}}}%%
 flowchart LR
   A["Plan file<br/>docs/plans/name.md"] --> B["plan_progress.py<br/>reads, never writes"]
-  B --> C["Text summary"]
+  B --> C["Text summary<br/>(no browser pane)"]
   B --> D["HTML card page"]
   B --> E["Chat widget<br/>with buttons"]
   A -. "watched every 2 s" .-> L["Live page<br/>in the browser pane"]
+  Q(["“where are we?”"]) --> L
   E -- "continue here" --> F["This conversation"]
   E -- "new session" --> G["Fresh session<br/>with a brief"]
   F --> H["Work, then tick the step<br/>in the same commit"]
@@ -143,7 +144,7 @@ Talk to Claude Code as usual. The skill starts on its own when a project has a p
 
 ```text
 /masir make a plan for <project>. Goal: <one sentence>
-/masir where are we?
+/masir where are we?            # opens the live page
 /masir show the plan cards
 ```
 
@@ -170,13 +171,13 @@ To open the live page in Claude's browser pane, add it once to the project's `.c
 }
 ```
 
-Then ask Claude to open the live plan page.
+Claude adds this entry itself the first time you ask “where are we?”, if it is missing. After that the same question opens the page.
 
 ## Files
 
 | Path | Purpose |
 |---|---|
-| [`SKILL.md`](SKILL.md) | What Claude does and when: creating a plan, answering “where are we?”, new work mid-way, starting sessions, closing the loop. |
+| [`SKILL.md`](SKILL.md) | What Claude does and when: creating a plan, answering “where are we?” with the live page, new work mid-way, starting sessions, closing the loop. |
 | [`assets/plan-template.md`](assets/plan-template.md) | The plan file layout. Headings are Persian by default; the script also reads `## Main plan`, `## Where we are` and `## Waiting for the owner`. |
 | [`scripts/plan_progress.py`](scripts/plan_progress.py) | Reads a plan and prints a summary, `--json`, an `--html` page or a `--widget`. Standard library only; never changes the plan. |
 | [`scripts/plan_server.py`](scripts/plan_server.py) | Live page on `127.0.0.1`: every plan as cards that redraw themselves when the file changes; buttons copy their message. Standard library only, read-only. |
