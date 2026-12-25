@@ -25,10 +25,10 @@ flowchart RL
   G --> M1["۱. ... ✓"]
   G --> M2["۲. ... ◐"]
   G --> M3["۳. ... ○"]
-  classDef done fill:#EAF3DE,stroke:#3B6D11,color:#27500A
-  classDef doing fill:#FAEEDA,stroke:#854F0B,color:#633806
-  classDef wait fill:#FCEBEB,stroke:#A32D2D,color:#791F1F
-  classDef todo fill:#F1EFE8,stroke:#5F5E5A,color:#444441
+  classDef done fill:#ECEFE4,stroke:#6B7F4E,color:#3F4C2C
+  classDef doing fill:#F8EADC,stroke:#C27C3E,color:#6E4119
+  classDef wait fill:#F6E2DF,stroke:#B5453A,color:#74261E
+  classDef todo fill:#F0EEE6,stroke:#87867F,color:#444441
   class M1 done
   class M2 doing
   class G,M3 todo

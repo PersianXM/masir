@@ -1,73 +1,144 @@
-"""Count progress in a docs/plans/<name>.md file and optionally render a card view.
+"""Read a docs/plans/<name>.md file: count progress, check the file, render the cards.
 
 Usage:
-  python plan_progress.py PLAN.md                 # text summary
-  python plan_progress.py PLAN.md --json          # numbers as JSON
-  python plan_progress.py PLAN.md --html OUT.html # self-contained RTL card page
-  python plan_progress.py PLAN.md --widget OUT.html # chat widget with "here" and "new session" buttons
+  python plan_progress.py PLAN.md                   # text summary
+  python plan_progress.py PLAN.md --check           # problems in the file (exit code 1 on errors)
+  python plan_progress.py PLAN.md --json            # numbers as JSON
+  python plan_progress.py PLAN.md --html OUT.html   # self-contained card page
+  python plan_progress.py PLAN.md --widget OUT.html # chat widget: open work with buttons
 
 Status marks: [x] done, [~] in progress, [ ] not started, [?] owner decision, [!] owner action.
+The views follow the plan's language: "## Main plan" gives English, left to right;
+«## پلن اصلی» gives Persian, right to left.
 
 Read-only on PLAN.md. Standard library only.
 """
 import argparse
 import html
 import json
+import os
 import re
 import sys
+import zlib
 
-FA_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+VIEW = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "view")
+TO_LATIN = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+TO_FA = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 ITEM = re.compile(r"^(\s*)[-*]\s+\[([ xX~?!])\]\s+(.*)$")
+LOOKS_LIKE_ITEM = re.compile(r"^\s*[-*+]\s*\[[^\]]{0,3}\](?!\()")
 STATUS = {"x": "done", "X": "done", "~": "doing", " ": "todo", "?": "wait", "!": "act"}
+HEADS = {
+    "main": ("پلن اصلی", "main plan"),
+    "side": ("شاخه‌های فرعی", "شاخه های فرعی", "side branches"),  # old plans only
+    "now": ("الان کجاییم", "where we are"),
+    "wait": ("منتظر مالک", "waiting for the owner"),
+}
+NEW_TAG = re.compile(r"\s*\((?:گام تازه|new step)([^()]*)\)", re.I)
+NUMBER = re.compile(r"\s*(\d+(?:\.\d+)*)[.)]?(?=\s|$)")
+ICON = {"done": "circle-check", "doing": "clock", "todo": "circle", "wait": "user-question", "act": "hand-finger"}
 
-MAIN_HEADS = ("پلن اصلی", "main plan")
-SIDE_HEADS = ("شاخه‌های فرعی", "شاخه های فرعی", "side branches")
-NOW_HEADS = ("الان کجاییم", "where we are")
-WAIT_HEADS = ("منتظر مالک", "waiting for the owner")
+TEXT = {
+    "fa": {
+        "dir": "rtl", "locale": "fa-IR", "pct": "٪", "progress": "پیشرفت",
+        "pill": {"done": "کامل", "doing": "در حال کار", "todo": "مانده",
+                 "wait": "منتظر تصمیم شما", "act": "منتظر اقدام شما"},
+        "of": "{0} از {1} انجام", "added": "{0} گام در حین کار اضافه شد", "updated": "به‌روز: {0}",
+        "waiting": "منتظر شما:", "wait": "{0} تصمیم", "act": "{0} کار", "new": "تازه", "new_tip": "گام تازه {0}",
+        "side": "فرعی", "side_title": "شاخه‌های فرعی", "folded": "{0} مورد انجام‌شده", "closed": "بسته",
+        "plan": "پلن {0}", "item": "مورد {0}", "side_item": "مورد فرعی از {0}", "side_loose": "مورد فرعی",
+        "commits": "{0} commit پس از آخرین تغییر این فایل", "problems": "{0} نکته در فایل پلن",
+        "legend": {"here": "همین‌جا", "go": "جلسهٔ جدید", "wait": "تصمیم در جلسهٔ جدید", "act": "انجام دادم، جلسهٔ جدید"},
+        # per kind: label here, message here, label new session, message new session
+        "msg": {
+            "go": ["ادامه همین‌جا", "{r} را همین‌جا ادامه بده",
+                   "ادامه در جلسهٔ جدید", "{r} را در یک جلسهٔ جدید ادامه بده"],
+            "wait": ["تصمیم همین‌جا", "{r}: تصمیم را همین‌جا بگیریم",
+                     "تصمیم در جلسهٔ جدید", "{r}: تصمیم را در یک جلسهٔ جدید بگیریم"],
+            "act": ["انجام دادم، ادامه همین‌جا", "{r} را انجام دادم؛ همین‌جا ادامه بده",
+                    "انجام دادم، ادامه در جلسهٔ جدید", "{r} را انجام دادم؛ در یک جلسهٔ جدید ادامه بده"],
+        },
+    },
+    "en": {
+        "dir": "ltr", "locale": "en-GB", "pct": "%", "progress": "Progress",
+        "pill": {"done": "complete", "doing": "in progress", "todo": "not started",
+                 "wait": "waiting for your decision", "act": "waiting for your action"},
+        "of": "{0} of {1} done", "added": "{0} added along the way", "updated": "updated {0}",
+        "waiting": "Waiting for you:", "wait": "{0} to decide", "act": "{0} to do", "new": "new", "new_tip": "New step {0}",
+        "side": "side", "side_title": "Side branches", "folded": "{0} done", "closed": "closed",
+        "plan": "Plan {0}", "item": "item {0}", "side_item": "side item from {0}", "side_loose": "side item",
+        "commits": "Commits since this file last changed: {0}", "problems": "Notes on the plan file: {0}",
+        "legend": {"here": "continue here", "go": "new session", "wait": "decide in a new session", "act": "done, new session"},
+        "msg": {
+            "go": ["Continue here", "{r}: continue here",
+                   "Continue in a new session", "{r}: continue in a new session"],
+            "wait": ["Decide here", "{r}: let's decide here",
+                     "Decide in a new session", "{r}: let's decide in a new session"],
+            "act": ["Done, continue here", "{r}: I did this, continue here",
+                    "Done, continue in a new session", "{r}: I did this, continue in a new session"],
+        },
+    },
+}
 
+
+# ---------- reading ----------
 
 def norm(s):
-    return s.translate(FA_DIGITS)
-
-
-def section_of(title):
-    t = title.strip().lower().replace("‌", "")
-    for key, heads in (("main", MAIN_HEADS), ("side", SIDE_HEADS),
-                       ("now", NOW_HEADS), ("wait", WAIT_HEADS)):
-        if any(t.startswith(h.replace("‌", "")) for h in heads):
-            return key
-    return None
+    return s.translate(TO_LATIN)
 
 
 def clean(text):
     return re.sub(r"\*\*(.+?)\*\*", r"\1", text).strip()
 
 
+def plain(text):
+    return text.replace("`", "")
+
+
+def section_of(title):
+    t = title.strip().lower().replace("\u200c", "")
+    for key, heads in HEADS.items():
+        if any(t.startswith(h.replace("\u200c", "")) for h in heads):
+            return key
+    return None
+
+
 def parse(path):
-    with open(path, encoding="utf-8") as f:
-        lines = f.read().splitlines()
-    plan = {"title": "", "goal": "", "updated": "", "now": [], "wait": [],
-            "main": [], "side": []}
-    sec, in_code, stack = None, False, []
-    for line in lines:
-        if line.strip().startswith("```"):
-            in_code = not in_code
+    with open(path, encoding="utf-8-sig") as f:
+        return parse_text(f.read())
+
+
+def parse_text(text):
+    plan = {"title": "", "goal": "", "updated": "", "closed": False, "lang": "fa", "now": [], "wait": [],
+            "main": [], "side": [], "tree": {}, "problems": []}
+    sec, code, stack, last = None, None, [], None
+    for no, line in enumerate(text.splitlines(), 1):
+        s = line.strip()
+        if s.startswith("```"):
+            code = None if code else no
+            last = None
             continue
-        if in_code:
+        if code:
+            m = re.match(r"class\s+([\w,\s]+?)\s+(\w+)\s*;?$", s)  # Mermaid: class M1,M2 done
+            if m:
+                for name in re.split(r"[,\s]+", m.group(1)):
+                    plan["tree"][name] = m.group(2)
             continue
         if line.startswith("# ") and not plan["title"]:
-            plan["title"] = line[2:].strip()
+            plan["title"] = clean(line[2:])
             continue
         if line.startswith("## "):
-            sec, stack = section_of(line[3:]), []
+            sec, stack, last = section_of(line[3:]), [], None
+            if sec == "main":
+                plan["lang"] = "en" if re.search(r"[a-z]", line[3:], re.I) else "fa"
             continue
-        if not plan["goal"] and ("هدف نهایی" in line or line.lower().startswith("**goal")):
-            g = clean(line)
-            plan["goal"] = g.split(":", 1)[-1].strip() if ":" in g else g
-        if not plan["updated"] and ("آخرین به‌روزرسانی" in line or line.lower().startswith("last updated")):
-            plan["updated"] = line.split(":", 1)[-1].strip()
+        low = s.lower().replace("*", "")
+        if not plan["goal"] and (low.startswith("هدف نهایی") or low.startswith("goal")) and ":" in s:
+            plan["goal"] = clean(s.split(":", 1)[1].strip().strip("*"))
+        if not plan["updated"] and (low.startswith("آخرین به‌روزرسانی") or low.startswith("last updated")) and ":" in s:
+            plan["updated"] = clean(s.split(":", 1)[1].strip().strip("*"))
+        if low.startswith(("وضعیت:", "status:")) and re.search(r"بسته|closed", low):
+            plan["closed"] = True
         if sec in ("now", "wait"):
-            s = line.strip()
             if s:
                 plan[sec].append(clean(s.lstrip("-* ")))
             continue
@@ -75,18 +146,26 @@ def parse(path):
             continue
         m = ITEM.match(line)
         if not m:
+            if LOOKS_LIKE_ITEM.match(line):
+                plan["problems"].append(("error", no, "not counted, unknown mark: " + s[:60]))
+                last = None
+            elif last and s and line[0] in " \t" and not re.match(r"[-*+]\s", s):
+                last["text"] = clean(last["text"] + " " + s)  # a wrapped line belongs to its item
+            else:
+                last = None
             continue
         depth = len(m.group(1).expandtabs(2)) // 2
-        node = {"status": STATUS[m.group(2)], "text": clean(m.group(3)), "children": []}
+        last = {"status": STATUS[m.group(2)], "text": clean(m.group(3)), "children": [], "line": no}
         while stack and stack[-1][0] >= depth:
             stack.pop()
-        if stack:
-            stack[-1][1]["children"].append(node)
-        else:
-            plan[sec].append(node)
-        stack.append((depth, node))
+        (stack[-1][1]["children"] if stack else plan[sec]).append(last)
+        stack.append((depth, last))
+    if code:
+        plan["problems"].append(("error", code, "code block is never closed: everything after it is ignored"))
     return plan
 
+
+# ---------- counting ----------
 
 def leaves(nodes):
     for n in nodes:
@@ -96,47 +175,20 @@ def leaves(nodes):
             yield n
 
 
+def walk(nodes):
+    for n in nodes:
+        yield n
+        yield from walk(n["children"])
+
+
 def count(nodes):
     c = {"done": 0, "doing": 0, "todo": 0, "wait": 0, "act": 0}
     for n in leaves(nodes):
         c[n["status"]] += 1
     c["total"] = sum(c.values())
-    c["pct"] = round(100 * c["done"] / c["total"]) if c["total"] else 0
+    # never round up to 100 while something is open
+    c["pct"] = min(round(100 * c["done"] / c["total"]), 99 if c["done"] < c["total"] else 100) if c["total"] else 0
     return c
-
-
-def step_no(text):
-    m = re.match(r"\s*(\d+)", norm(text))
-    return m.group(1) if m else None
-
-
-def origin_step(text):
-    """Origin item of a side branch: '2.9' from '— از ۲.۹' (or 'کنار ۲.۸'), else None."""
-    m = re.search(r"(?:—|-)\s*(?:از|from)\s*(\d+(?:\.\d+)*)", norm(text))
-    if not m:
-        m = re.search(r"(?:کنار|beside)\s*(\d+(?:\.\d+)*)", norm(text))
-    return m.group(1) if m else None
-
-
-def summary(plan):
-    total = count(plan["main"])
-    out = {"title": plan["title"], "goal": plan["goal"], "updated": plan["updated"],
-           "main": total, "steps": [], "side": count(plan["side"]),
-           "now": plan["now"], "waiting": plan["wait"]}
-    for s in plan["main"]:
-        out["steps"].append({"step": s["text"], "status": s["status"], **count([s])})
-    return out
-
-
-FA = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
-
-
-def fa(n):
-    return str(n).translate(FA)
-
-
-ICON = {"done": "✓", "doing": "◐", "todo": "○", "wait": "?", "act": "!"}
-PILL = {"done": "کامل", "doing": "در حال کار", "todo": "مانده", "wait": "منتظر تصمیم شما", "act": "منتظر اقدام شما"}
 
 
 def step_state(step, c):
@@ -149,7 +201,9 @@ def step_state(step, c):
     return "todo"
 
 
-NEW_TAG = re.compile(r"\s*\((?:گام تازه|new step)([^()]*)\)")
+def item_no(text):
+    m = NUMBER.match(norm(text))
+    return m.group(1) if m else None
 
 
 def new_step(text):
@@ -161,138 +215,95 @@ def new_step(text):
 
 
 def count_new(nodes):
-    n = 0
-    for x in nodes:
-        n += 1 if new_step(x["text"])[1] is not None else 0
-        n += count_new(x["children"])
-    return n
+    return sum(1 for n in walk(nodes) if new_step(n["text"])[1] is not None)
 
 
-def sub_li(n, depth=0):
-    e = html.escape
-    txt, nw = new_step(n["text"])
-    badge = f' <span class="nw" title="{e(nw)}">تازه</span>' if nw is not None else ""
-    out = f'<li class="s-{n["status"]}" style="margin-right:{depth*16}px"><b>{ICON[n["status"]]}</b>{e(txt)}{badge}</li>'
-    for ch in n["children"]:
-        out += sub_li(ch, depth + 1)
-    return out
+def origin_step(text):
+    """Origin item of an old side branch: '2.9' from '— از ۲.۹' (or 'کنار ۲.۸'), else None."""
+    m = (re.search(r"(?:—|-)\s*(?:از|from)\s*(\d+(?:\.\d+)*)", norm(text))
+         or re.search(r"(?:کنار|beside)\s*(\d+(?:\.\d+)*)", norm(text)))
+    return m.group(1) if m else None
 
 
-def render_html(plan):
-    e = html.escape
-    tot = count(plan["main"])
-    k = count_new(plan["main"])
-    new_line = f" · {fa(k)} گام در حین کار اضافه شد" if k else ""
-    by_step = {}
-    loose = []
-    for b in plan["side"]:
-        o = origin_step(b["text"])
-        (by_step.setdefault(o.split(".")[0], []) if o else loose).append(b)
-    circ = 2 * 3.14159 * 27
-    cards = []
+def summary(plan):
+    return {"title": plan["title"], "goal": plan["goal"], "updated": plan["updated"], "closed": plan["closed"],
+            "main": count(plan["main"]), "side": count(plan["side"]), "now": plan["now"], "waiting": plan["wait"],
+            "steps": [{"step": s["text"], "status": s["status"], **count([s])} for s in plan["main"]]}
+
+
+# ---------- checking ----------
+
+def check(plan):
+    """[(level, line, message)]: 'error' makes the numbers wrong, 'warn' makes the plan harder to trust or read."""
+    out = list(plan["problems"])
+
+    def warn(line, msg):
+        out.append(("warn", line, msg))
+
+    if not plan["main"]:
+        out.append(("error", 0, "no items under «پلن اصلی» / Main plan"))
+    for key, name in (("title", "title"), ("goal", "fixed goal"), ("now", "«الان کجاییم» / Where we are")):
+        if not plan[key]:
+            warn(0, f"no {name}")
+    if not re.search(r"\d{4}-\d{2}-\d{2}", norm(plan["updated"])):
+        warn(0, "no date in «آخرین به‌روزرسانی» / Last updated")
+    if plan["now"] and len(short_now(plan["now"], 999)) > 90:
+        warn(0, "the first sentence of «الان کجاییم» / Where we are is longer than 90 characters")
+    seen = {}
+    for n in walk(plan["main"]):
+        no, text = item_no(n["text"]), n["text"]
+        name = no or plain(text)[:40]
+        if no:
+            if no in seen:
+                warn(n["line"], f"number {no} is already used on line {seen[no]}")
+            seen.setdefault(no, n["line"])
+        if n["children"]:
+            c = count([n])
+            if n["status"] == "done" and c["done"] < c["total"]:
+                warn(n["line"], f"{name} is ticked but {c['total'] - c['done']} item(s) under it are open")
+            elif n["status"] != "done" and c["done"] == c["total"]:
+                warn(n["line"], f"everything under {name} is done but it is not ticked")
+            continue
+        body = re.sub(r"^[\d.)\s]+", "", norm(text))
+        if n["status"] == "done" and not re.search(r"[(`]|\d{4}-\d{2}-\d{2}| — ", new_step(text)[0]):
+            warn(n["line"], f"{name} is ticked without evidence")
+        if n["status"] == "wait" and not re.match(r"(تصمیم شما|your decision)", body, re.I):
+            warn(n["line"], f"{name} should start with «تصمیم شما: …» / Your decision: …")
+        if n["status"] == "act" and not re.match(r"(کار شما|your action)", body, re.I):
+            warn(n["line"], f"{name} should start with «کار شما: …» / Your action: …")
     for s in plan["main"]:
-        c = count([s])
-        st = step_state(s, c)
-        subs = "".join(sub_li(ch) for ch in s["children"])
-        no = step_no(s["text"])
-        br = by_step.get(no, []) if no else []
-        brs = "".join(f'<span class="b-{b["status"]}">{e(b["text"])}</span>' for b in br)
-        cards.append(
-            f'<div class="st"><div class="dot d-{st}">{ICON[st]}</div><div class="card c-{st}">'
-            f'<div class="ttl">{e(s["text"].split(" — ")[0])}<span class="pill p-{st}">{PILL[st]}</span></div>'
-            f'<div class="pb"><i style="width:{c["pct"]}%"></i></div>'
-            f'<div class="meta">{fa(c["done"])} از {fa(c["total"])} انجام</div>'
-            + (f'<ul class="sub">{subs}</ul>' if subs else "")
-            + (f'<div class="br">شاخهٔ فرعی: {brs}</div>' if brs else "")
-            + "</div></div>")
-    loose_html = ""
-    if loose:
-        loose_html = ('<div class="card loose"><div class="ttl">شاخه‌های فرعی دیگر</div><ul class="sub">'
-                      + "".join(sub_li(b) for b in loose) + "</ul></div>")
-    wait_html = ""
-    if plan["wait"]:
-        wait_html = ('<div class="card c-wait"><div class="ttl">منتظر شما</div><ul class="sub">'
-                     + "".join(f"<li><b>?</b>{e(w)}</li>" for w in plan["wait"]) + "</ul></div>")
-    now = e(" ".join(plan["now"][:1])) if plan["now"] else ""
-    return f"""<!DOCTYPE html>
-<html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>{e(plan["title"])}</title>
-<style>
-:root{{--bg:#FAF9F5;--card:#fff;--tx:#1F1E1D;--mut:#6B6A65;--ln:#E2E0D8;
---ok:#6B7F4E;--okbg:#ECEFE4;--go:#C27C3E;--gobg:#F8EADC;--w:#B5453A;--wbg:#F6E2DF;--a:#A0553A;--abg:#F3E3DB;--ac:#D97757;--acbg:#FAE6DE}}
-@media (prefers-color-scheme:dark){{:root{{--bg:#1F1E1D;--card:#2A2927;--tx:#F1EFE8;--mut:#B4B2A9;--ln:#444441;
---ok:#A3B57E;--okbg:#343C28;--go:#E0A46A;--gobg:#4A3523;--w:#E58B80;--wbg:#4C2723;--a:#DB9A78;--abg:#472C21;--ac:#E8957A;--acbg:#4D2E24}}}}
-body{{margin:0;background:var(--bg);color:var(--tx);font:15px/1.7 Vazirmatn,"Segoe UI",Tahoma,sans-serif}}
-.wrap{{max-width:760px;margin:32px auto;padding:0 20px}}
-.hd{{display:flex;align-items:center;gap:20px;margin-bottom:24px}}
-.hd h1{{font-size:20px;font-weight:600;margin:0}}.k{{font-size:13px;color:var(--mut)}}
-.now{{margin-right:auto;padding:6px 12px;border-radius:8px;background:var(--gobg);color:var(--go);font-size:13px;max-width:260px}}
-.tl{{position:relative;padding-right:34px}}.tl:before{{content:"";position:absolute;right:12px;top:10px;bottom:10px;border-right:2px solid var(--ln)}}
-.st{{position:relative;margin-bottom:16px}}
-.dot{{position:absolute;right:-34px;top:12px;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;background:var(--card);border:2px solid var(--ln);color:var(--mut)}}
-.d-done{{background:var(--ok);border-color:var(--ok);color:var(--card)}}.d-doing{{border-color:var(--go);color:var(--go)}}.d-wait{{border-color:var(--w);color:var(--w)}}.d-act{{border-color:var(--a);color:var(--a)}}
-.card{{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px 16px}}
-.c-doing{{border-color:var(--go)}}.c-wait{{border-color:var(--w)}}.c-act{{border-color:var(--a)}}.loose,.c-wait{{margin-top:16px}}
-.ttl{{display:flex;align-items:center;gap:8px;font-weight:600}}
-.pill{{margin-right:auto;font-size:12px;font-weight:400;padding:1px 10px;border-radius:10px;white-space:nowrap}}
-.p-done{{background:var(--okbg);color:var(--ok)}}.p-doing{{background:var(--gobg);color:var(--go)}}.p-wait{{background:var(--wbg);color:var(--w)}}.p-act{{background:var(--abg);color:var(--a)}}.p-todo{{background:var(--ln);color:var(--mut)}}
-.pb{{height:5px;border-radius:3px;background:var(--ln);margin:10px 0 4px;overflow:hidden}}.pb i{{display:block;height:100%;background:var(--ok)}}
-.meta{{font-size:12px;color:var(--mut)}}
-.sub{{list-style:none;margin:8px 0 0;padding:0;font-size:14px}}.sub li{{display:flex;gap:8px;padding:2px 0;color:var(--mut)}}
-.nw{{font-size:11px;padding:0 7px;border-radius:9px;background:var(--acbg);color:var(--ac)}}
-.sub b{{width:16px;flex:none;text-align:center}}.s-done b{{color:var(--ok)}}.s-doing b{{color:var(--go)}}.s-wait b,.c-wait li b{{color:var(--w)}}.s-act b{{color:var(--a)}}
-.br{{margin-top:10px;padding:6px 10px;border:1px dashed var(--ac);border-radius:8px;font-size:12px;color:var(--ac);display:flex;gap:6px;flex-wrap:wrap}}
-.br span{{background:var(--acbg);padding:1px 8px;border-radius:10px}}.br .b-done:after{{content:" ✓"}}
-.lg{{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:20px}}
-</style></head><body><div class="wrap">
-<div class="hd">
-<svg width="72" height="72" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="var(--ln)" stroke-width="6"/>
-<circle cx="32" cy="32" r="27" fill="none" stroke="var(--ok)" stroke-width="6" stroke-linecap="round" stroke-dasharray="{circ*tot['pct']/100:.1f} {circ:.1f}" transform="rotate(-90 32 32)"/>
-<text x="32" y="37" text-anchor="middle" font-size="14" font-weight="600" fill="var(--tx)">{fa(tot['pct'])}٪</text></svg>
-<div><h1>{e(plan["title"])}</h1><div class="k">{e(plan["goal"])}</div>
-<div class="k">{fa(tot['done'])} از {fa(tot['total'])} زیرمرحله انجام{new_line} · {e(plan["updated"])}</div></div>
-{f'<div class="now">الان: {now}</div>' if now else ''}
-</div>
-<div class="tl">{''.join(cards)}</div>{loose_html}{wait_html}
-<div class="lg"><span>✓ انجام</span><span>◐ در حال کار</span><span>? منتظر شما</span><span>○ مانده</span><span style="color:var(--ac)">┆ شاخهٔ فرعی</span></div>
-</div></body></html>"""
+        no = item_no(s["text"])
+        drawn, real = plan["tree"].get(f"M{no}"), step_state(s, count([s]))
+        if drawn and ("wait" if real == "act" else real) != drawn and {drawn, real} & {"done", "todo"}:
+            warn(s["line"], f"the tree draws step {no} as '{drawn}' but its items say '{real}'")
+    return sorted(out, key=lambda p: (p[0] != "error", p[1]))
 
 
-def plain(text):
-    """Text for display: no markdown code marks."""
-    return text.replace("`", "")
+# ---------- wording ----------
+
+def num(n, lang):
+    return str(n).translate(TO_FA) if lang == "fa" else str(n)
 
 
 def short_date(updated):
     """'2026-12-10 (۱۹ آذر ۱۴۰۵؛ …)، …' -> '2026-12-10 · ۱۹ آذر ۱۴۰۵'."""
     d = re.search(r"\d{4}-\d{2}-\d{2}", updated)
     j = re.search(r"\(([۰-۹]{1,2} \S+ [۰-۹]{4})", updated)
-    parts = [x.group(1) if x is j else x.group(0) for x in (d, j) if x]
-    return " · ".join(parts) or plain(updated)[:30]
+    return " · ".join(x for x in (d and d.group(0), j and j.group(1)) if x) or plain(updated)[:30]
 
 
 def short_now(lines, limit=90):
     """First sentence of «الان کجاییم», plain and short."""
     if not lines:
         return ""
-    t = plain(lines[0])
-    m = re.search(r"[.:](\s|$)", t)
-    if m:
-        t = t[:m.start()]
-    t = t.strip()
+    t = re.split(r"[.:](?:\s|$)", plain(lines[0]), maxsplit=1)[0].strip()
     return t if len(t) <= limit else t[:limit - 1].rstrip() + "…"
 
 
 def step_title(text):
     """Main-step title for a card: no file paths, sources or dates in brackets."""
     t = plain(text.split(" — ")[0])
-    t = re.sub(r"\s*\([^()]*(?:/|\.md|\d{4}-\d{2}-\d{2})[^()]*\)", "", t)
-    return t.strip()
-
-
-def item_id(text, parent_id):
-    """'2.10' from '۲.۱۰ ...', else the parent's id (for unnumbered sub-items)."""
-    m = re.match(r"\s*(\d+(?:\.\d+)*)", norm(text))
-    return m.group(1) if m else parent_id
+    return re.sub(r"\s*\([^()]*(?:/|\.md|\d{4}-\d{2}-\d{2})[^()]*\)", "", t).strip()
 
 
 def plan_name(plan):
@@ -300,155 +311,253 @@ def plan_name(plan):
     return re.sub(r"\s*\(.*?\)\s*$", "", t) or t
 
 
-def w_item(n, pid, pname, depth=0, side=None):
-    """One sub-item row for the chat widget. Leaves that are not done get two buttons:
-    «همین‌جا» (continue in this session) and «ادامه در جلسهٔ جدید» (start a new session)."""
-    e = html.escape
-    iid = item_id(n["text"], pid) if side is None else pid
-    icon = {"done": "ti-circle-check c-ok", "doing": "ti-clock c-go",
-            "todo": "ti-circle c-td", "wait": "ti-user-question c-w",
-            "act": "ti-hand-finger c-a"}[n["status"]]
-    act = ""
-    if not n["children"] and n["status"] != "done":
-        short = n["text"] if len(n["text"]) <= 160 else n["text"][:157] + "…"
-        ref = (f"پلن {pname} — مورد {iid.translate(FA)}" if side is None
-               else f"پلن {pname} — مورد فرعی{' از ' + side.translate(FA) if side else ''}")
-        if n["status"] == "wait":
-            new_p, here_p = (f"{ref}: تصمیم را در یک جلسهٔ جدید بگیریم: {short}",
-                             f"{ref}: تصمیم را همین‌جا بگیریم: {short}")
-            label, ico = "تصمیم در جلسهٔ جدید", "ti-scale"
-            here_label = "تصمیم همین‌جا"
-        elif n["status"] == "act":
-            new_p, here_p = (f"{ref} را انجام دادم؛ در یک جلسهٔ جدید ادامه بده: {short}",
-                             f"{ref} را انجام دادم؛ همین‌جا ادامه بده: {short}")
-            label, ico = "انجام دادم، ادامه در جلسهٔ جدید", "ti-checks"
-            here_label = "انجام دادم، ادامه همین‌جا"
-        else:
-            new_p, here_p = (f"{ref} را در یک جلسهٔ جدید ادامه بده: {short}",
-                             f"{ref} را همین‌جا ادامه بده: {short}")
-            label, ico = "ادامه در جلسهٔ جدید", "ti-external-link"
-            here_label = "ادامه همین‌جا"
-        kind = {"wait": " dec", "act": " own"}.get(n["status"], "")
-        # icon buttons; the meaning is in title (hover tip) and aria-label (screen readers)
-        act = (f'<span class="acts"><button class="ib here" data-p="{e(here_p)}" '
-               f'title="{here_label}" aria-label="{here_label}" '
-               f'onclick="sendPrompt(this.dataset.p)"><i class="ti ti-message-2" aria-hidden="true"></i></button>'
-               f'<button class="ib go{kind}" data-p="{e(new_p)}" '
-               f'title="{label}" aria-label="{label}" '
-               f'onclick="sendPrompt(this.dataset.p)"><i class="ti {ico}" aria-hidden="true"></i></button></span>')
-    tag = '<span class="sb">فرعی</span>' if side is not None and depth == 0 else ""
-    shown, nw = new_step(n["text"])
-    if nw is not None:
-        tag += f'<span class="nw" title="{e("گام تازه " + nw)}">تازه</span>'
-    n = {**n, "text": shown}
-    out = (f'<li style="padding-right:{depth*16}px"><i class="ti {icon}" aria-hidden="true"></i>{tag}'
-           f'<span class="tx">{e(plain(n["text"].split(" — ")[0] if n["status"] == "done" else n["text"]))}</span>{act}</li>')
-    for ch in n["children"]:
-        out += w_item(ch, iid, pname, depth + 1, side)
-    return out
+def split_text(text, limit=110):
+    """(headline, rest): a long item becomes one readable line, and the rest opens on request.
+    Cuts at « — », else at the end of a sentence or clause outside brackets, else at a word."""
+    t = plain(text).strip()
+    cut = t.find(" — ")
+    if 0 < cut <= limit:
+        return t[:cut], t[cut + 3:].strip()
+    if len(t) <= limit:
+        return t, ""
+    depth = 0
+    for i, ch in enumerate(t[:limit]):
+        depth += (ch in "([«") - (ch in ")]»")
+        if i >= (45 if ch == ":" else 20) and depth <= 0 and ch in ".؛;:" and t[i + 1:i + 2] == " ":
+            return t[:i], t[i + 1:].strip()
+    return t[:limit].rsplit(" ", 1)[0].rstrip("،,؛;:( ") + "…", t
+
+
+# ---------- cards (chat widget and page) ----------
+
+def asset(name):
+    with open(os.path.join(VIEW, name), encoding="utf-8") as f:
+        return f.read()
+
+
+def small(css_or_js):
+    """Drop comments and line breaks: the widget is sent as tokens."""
+    t = re.sub(r"/\*.*?\*/", "", css_or_js, flags=re.S)
+    return re.sub(r"\n\s*", "\n", t).strip()
+
+
+def all_done(n):
+    return n["status"] not in ("wait", "act") and all(x["status"] == "done" for x in leaves([n]))
+
+
+class Cards:
+    """full=True: the page (done work folded, details open on request, hooks for the live script).
+    full=False: the chat widget, open work only, because every character of it costs tokens."""
+
+    def __init__(self, plan, full):
+        self.p, self.full, self.lang = plan, full, plan["lang"]
+        self.T, self.name = TEXT[plan["lang"]], plan_name(plan)
+
+    def n(self, x):
+        return num(x, self.lang)
+
+    def tx(self, text):
+        """Escaped text; dates are isolated, or right-to-left text shows them backwards."""
+        t = html.escape(text)
+        return re.sub(r"\d{4}-\d{2}-\d{2}", "\u2066\\g<0>\u2069", t) if self.lang == "fa" else t
+
+    def fold(self, nodes, pid, key, side=None):
+        if not nodes or not self.full:
+            return ""
+        rows = "".join(self.row(x, pid, side) for x in nodes)
+        return (f'<details class="fold" data-d="f{html.escape(key)}"><summary>'
+                f'{self.T["folded"].format(self.n(len(nodes)))}</summary><ul>{rows}</ul></details>')
+
+    def items(self, nodes, pid, side=None):
+        """Open rows first in reading order; finished ones folded under them."""
+        opened = "".join(self.row(x, pid, side) for x in nodes if not all_done(x))
+        done = [x for x in nodes if all_done(x)]
+        return (f"<ul>{opened}</ul>" if opened else "") + self.fold(done, pid, f"{pid}{side or ''}", side)
+
+    def row(self, node, pid, side=None, step=False):
+        e, T, st = html.escape, self.T, node["status"]
+        text, new = new_step(node["text"])
+        no = item_no(text)
+        iid = no or pid
+        head, rest = split_text(text[NUMBER.match(norm(text)).end():].strip() if no else text)
+        attr = ""
+        if not node["children"] and st != "done":
+            ref = (T["item"].format(self.n(iid)) if side is None
+                   else T["side_item"].format(self.n(side)) if side else T["side_loose"])
+            attr = f' data-r="{e(ref)}" data-k="{st if st in ("wait", "act") else "go"}"'
+            if step:  # the card's title already says it: show the rest, keep the title for the message
+                attr += f' data-t="{e(head)}"'
+                head, rest = split_text(rest) if rest else (T["pill"][st], "")
+                no = None
+        key = e(f"{iid}|{head[:40]}")
+        if self.full:
+            attr += f' data-key="{key}" data-v="{zlib.crc32((st + text).encode()):x}"'
+        elif len(rest) > 180:
+            rest = rest[:180].rsplit(" ", 1)[0] + "…"
+        label = (f'<span class="no">{self.n(no)}</span>' if no else "") + f'<span class="h">{self.tx(head)}</span>'
+        if side is not None:
+            label += f'<span class="nw">{T["side"]}</span>'
+        if new is not None:
+            label += f'<span class="nw" title="{e(T["new_tip"].format(new).strip())}">{T["new"]}</span>'
+        if rest:
+            hook = f' data-d="{key}"' if self.full else ""
+            label = f"<details{hook}><summary>{label}</summary><p>{self.tx(rest)}</p></details>"
+        kids = ""
+        if node["children"]:
+            kids = ("<ul>" + "".join(self.row(x, iid, side) for x in node["children"]) + "</ul>"
+                    if all_done(node) and self.full else self.items(node["children"], iid, side))
+        return (f'<li class="{st}"{attr}><i class="ti ti-{ICON[st]}" aria-hidden="true"></i>'
+                f'<div class="b">{label}{kids}</div></li>')
+
+    def card(self, title, nodes_html, st=None, c=None):
+        pill = bar = ""
+        if st:
+            pill = f'<span class="pill">{self.T["pill"][st]}</span>'
+            bar = (f'<div class="pb"><i style="width:{c["pct"]}%"></i></div>'
+                   f'<div class="k">{self.T["of"].format(self.n(c["done"]), self.n(c["total"]))}</div>')
+        return f'<div class="card {st or ""}"><div class="ttl">{html.escape(title)}{pill}</div>{bar}{nodes_html}</div>'
+
+    def ring(self, pct, size=76):
+        circ = 2 * 3.14159 * 27
+        return (f'<svg width="{size}" height="{size}" viewBox="0 0 64 64" role="img" aria-label="{self.T["progress"]} '
+                f'{self.n(pct)}{self.T["pct"]}"><circle cx="32" cy="32" r="27" fill="none" stroke="var(--bg-neutral)" stroke-width="6"/>'
+                f'<circle cx="32" cy="32" r="27" fill="none" stroke="var(--done)" stroke-width="6" stroke-linecap="round" '
+                f'stroke-dasharray="{circ * pct / 100:.1f} {circ:.1f}" transform="rotate(-90 32 32)"/>'
+                f'<text x="32" y="37" text-anchor="middle" style="font-size:14px;font-weight:500;fill:var(--text-primary)">'
+                f'{self.n(pct)}{self.T["pct"]}</text></svg>')
+
+    def waiting(self, link=True):
+        """One header line, not a list: each item appears once, in its own card."""
+        found = [x["status"] for x in leaves(self.p["main"] + self.p["side"])]
+        parts = []
+        for k in ("wait", "act"):
+            if k in found:
+                body = f'<i class="ti ti-{ICON[k]}" aria-hidden="true"></i> {self.T[k].format(self.n(found.count(k)))}'
+                parts.append(f'<button type="button" class="jump {k}" data-to="{k}">{body}</button>' if link and self.full
+                             else f'<span class="{k}">{body}</span>')
+        return f'<div class="wl">{self.T["waiting"]} {" · ".join(parts)}</div>' if parts else ""
+
+    def facts(self):
+        c, added = count(self.p["main"]), count_new(self.p["main"])
+        bits = [self.T["of"].format(self.n(c["done"]), self.n(c["total"]))]
+        if added:
+            bits.append(self.T["added"].format(self.n(added)))
+        if self.p["updated"]:
+            bits.append(self.T["updated"].format(short_date(self.p["updated"])))
+        if self.p["closed"]:
+            bits.append(self.T["closed"])
+        return self.tx(" · ".join(bits))
+
+    def now(self):
+        t = short_now(self.p["now"])
+        return f'<div class="now"><i class="ti ti-map-pin" aria-hidden="true"></i> {html.escape(t)}</div>' if t else ""
+
+    def messages(self):
+        kinds = {x["status"] if x["status"] in ("wait", "act") else "go"
+                 for x in leaves(self.p["main"] + self.p["side"]) if x["status"] != "done"}
+        return {"p": self.T["plan"].format(self.name), **{k: v for k, v in self.T["msg"].items() if k in kinds}}
+
+    def legend(self):
+        L, kinds = self.T["legend"], self.messages()
+        icon = {"go": ("external-link", "--acc"), "wait": ("scale", "--dec"), "act": ("checks", "--act")}
+        spans = [f'<span style="color:var({c})"><i class="ti ti-{i}" aria-hidden="true"></i> {L[k]}</span>'
+                 for k, (i, c) in icon.items() if k in kinds]
+        if not spans:
+            return ""
+        return f'<div class="lg"><span><i class="ti ti-message-2" aria-hidden="true"></i> {L["here"]}</span>{"".join(spans)}</div>'
+
+    def render(self, commits=(), problems=()):
+        e, p, T = html.escape, self.p, self.T
+        by_step, loose = {}, []
+        for b in p["side"]:
+            o = origin_step(b["text"])
+            (by_step.setdefault(o.split(".")[0], []) if o else loose).append(b)
+        cards = []
+        for s in p["main"]:
+            c, no = count([s]), item_no(s["text"]) or ""
+            st = step_state(s, c)
+            if s["children"]:
+                body = self.items(s["children"], no)
+            else:
+                body = f"<ul>{self.row(s, no, step=True)}</ul>" if st != "done" else ""
+            for b in by_step.pop(no, []):
+                body += self.items([b], no, origin_step(b["text"]))
+            cards.append(self.card(step_title(s["text"]), body, st, c))
+        loose += [b for bs in by_step.values() for b in bs]
+        if loose:
+            body = self.items(loose, "", "")
+            if body:
+                cards.append(self.card(T["side_title"], body))
+        goal = f'<div class="goal">{e(plain(p["goal"]))}</div>' if self.full and p["goal"] else ""
+        tag = "h1" if self.full else "div"
+        extra = ""
+        if commits:
+            rows = "".join(f"<li><code>{e(h)}</code> {e(d)} · <bdi>{e(t)}</bdi></li>" for h, d, t in commits)
+            extra += (f'<details class="extra" data-d="commits"><summary>{T["commits"].format(self.n(len(commits)))}'
+                      f"</summary><ul>{rows}</ul></details>")
+        if problems:
+            rows = "".join(f'<li dir="ltr">{f"line {ln}: " if ln else ""}{e(m)}</li>' for _, ln, m in problems)
+            extra += (f'<details class="extra" data-d="problems"><summary>{T["problems"].format(self.n(len(problems)))}'
+                      f"</summary><ul>{rows}</ul></details>")
+        return (f'<div class="pp" dir="{T["dir"]}"><div class="hd">{self.ring(count(p["main"])["pct"])}'
+                f'<div style="min-width:0"><{tag} class="v">{e(plain(p["title"]))}</{tag}>{goal}'
+                f'<div class="k">{self.facts()}</div>{self.now()}{self.waiting()}</div></div>'
+                f'{"".join(cards)}{self.legend()}{extra}</div>')
+
+
+def as_js(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 
 
 def render_widget(plan):
-    """HTML fragment for the chat widget (show_widget): host CSS variables, sendPrompt buttons."""
-    e = html.escape
-    pname = plan_name(plan)
-    tot = count(plan["main"])
-    k = count_new(plan["main"])
-    new_line = f" · {fa(k)} گام در حین کار اضافه شد" if k else ""
-    by_step, loose = {}, []
-    for b in plan["side"]:
-        o = origin_step(b["text"])
-        (by_step.setdefault(o.split(".")[0], []) if o else loose).append(b)
-    circ = 2 * 3.14159 * 27
-    pill = {"done": ("ok", "کامل"), "doing": ("go", "در حال کار"),
-            "wait": ("w", "منتظر تصمیم شما"), "act": ("a", "منتظر اقدام شما"),
-            "todo": ("td", "مانده")}
-    cards = []
-    for s in plan["main"]:
-        c = count([s])
-        st = step_state(s, c)
-        no = step_no(s["text"]) or ""
-        subs = "".join(w_item(ch, no, pname) for ch in s["children"])
-        if not s["children"] and st != "done":
-            subs = w_item(s, no, pname)
-        mine = by_step.get(no, [])
-        brs = "".join(f'<span>{e(plain(b["text"].split(" (")[0].split(" — ")[0]))} ✓</span>'
-                      for b in mine if b["status"] == "done")
-        open_br = "".join(w_item(b, no, pname, side=origin_step(b["text"])) for b in mine if b["status"] != "done")
-        cls, label = pill[st]
-        cards.append(
-            f'<div class="card {cls}"><div class="ttl">{e(step_title(s["text"]))}'
-            f'<span class="pill {cls}">{label}</span></div>'
-            f'<div class="pb"><i style="width:{c["pct"]}%"></i></div>'
-            f'<div class="meta">{fa(c["done"])} از {fa(c["total"])} انجام</div>'
-            + (f'<ul class="sub">{subs if st != "done" else ""}{open_br}</ul>'
-               if (subs and st != "done") or open_br else "")
-            + (f'<div class="br"><i class="ti ti-git-branch" aria-hidden="true"></i>فرعی: {brs}</div>' if brs else "")
-            + "</div>")
-    loose_open = "".join(w_item(b, "", pname, side="") for b in loose if b["status"] != "done")
-    if loose_open:
-        cards.append('<div class="card"><div class="ttl">شاخه‌های فرعی</div>'
-                     f'<ul class="sub">{loose_open}</ul></div>')
-    now = e(short_now(plan["now"]))
-    # one header line instead of a card that repeated the items (their rows and buttons are in the step cards)
-    nw_all = [*leaves(plan["main"]), *leaves(plan["side"])]
-    n_dec = sum(1 for lf in nw_all if lf["status"] == "wait")
-    n_act = sum(1 for lf in nw_all if lf["status"] == "act")
-    parts = ([f'<span class="c-w"><i class="ti ti-user-question" aria-hidden="true"></i> {fa(n_dec)} تصمیم</span>'] if n_dec else []) + \
-            ([f'<span class="c-a"><i class="ti ti-hand-finger" aria-hidden="true"></i> {fa(n_act)} کار</span>'] if n_act else [])
-    wait_line = (f'<div class="wl">منتظر شما: {" · ".join(parts)}</div>' if parts else "")
-    return f"""<h2 class="sr-only">پلن {e(pname)}: {fa(tot['done'])} از {fa(tot['total'])} انجام، با دکمهٔ ادامه برای هر کار باقی‌مانده</h2>
-<style>
-.pp{{direction:rtl;font-size:14px;line-height:1.6;padding:.5rem 0;--m-done:#6B7F4E;--m-doing:#C27C3E;--m-dec:#B5453A;--m-act:#A0553A;--m-acc:#D97757;--m-neu:#87867F}}
-[data-mode="dark"] .pp{{--m-done:#A3B57E;--m-doing:#E0A46A;--m-dec:#E58B80;--m-act:#DB9A78;--m-acc:#E8957A;--m-neu:#A6A59E}}
-@media (prefers-color-scheme:dark){{:root:not([data-mode]) .pp{{--m-done:#A3B57E;--m-doing:#E0A46A;--m-dec:#E58B80;--m-act:#DB9A78;--m-acc:#E8957A;--m-neu:#A6A59E}}}}
-.pp .hd{{display:flex;align-items:center;gap:16px;margin-bottom:14px}}
-.pp .k{{font-size:12px;color:var(--text-secondary)}}.pp .v{{font-size:18px;font-weight:500}}
-.pp .now{{margin-top:4px;font-size:13px;color:var(--text-primary)}}
-.pp .wl{{margin-top:4px;font-size:13px;color:var(--text-secondary);display:flex;gap:6px;align-items:center;flex-wrap:wrap}}.pp .wl span{{display:inline-flex;align-items:center;gap:3px}}
-.pp .card{{border:.5px solid var(--border);border-radius:12px;padding:10px 14px;margin-bottom:10px;background:var(--surface-2)}}
-.pp .card.go{{border-color:var(--m-doing)}}.pp .card.w{{border-color:var(--m-dec)}}.pp .card.a{{border-color:var(--m-act)}}
-.pp .ttl{{display:flex;align-items:center;gap:8px;font-weight:500}}
-.pp .pill{{margin-right:auto;font-size:11px;font-weight:400;padding:1px 8px;border-radius:10px;white-space:nowrap}}
-.pp .pill.ok{{background:color-mix(in srgb,var(--m-done) 14%,transparent);color:var(--m-done)}}.pp .pill.go{{background:color-mix(in srgb,var(--m-doing) 14%,transparent);color:var(--m-doing)}}
-.pp .pill.w{{background:color-mix(in srgb,var(--m-dec) 14%,transparent);color:var(--m-dec)}}.pp .pill.a{{background:color-mix(in srgb,var(--m-act) 14%,transparent);color:var(--m-act)}}.pp .pill.td{{background:var(--bg-neutral);color:var(--text-secondary)}}
-.pp .pb{{height:4px;border-radius:2px;background:var(--bg-neutral);margin:8px 0 4px;overflow:hidden}}.pp .pb i{{display:block;height:100%;background:var(--m-done)}}
-.pp .meta{{font-size:12px;color:var(--text-secondary)}}
-.pp .sub{{list-style:none;margin:6px 0 0;padding:0;font-size:13px}}
-.pp .sub li{{display:flex;gap:8px;align-items:center;padding:3px 0;color:var(--text-secondary)}}
-.pp .sub .tx{{flex:1}}.pp .sub .ti{{font-size:15px;flex:none}}
-.pp .c-ok{{color:var(--m-done)}}.pp .c-go{{color:var(--m-doing)}}.pp .c-w{{color:var(--m-dec)}}.pp .c-a{{color:var(--m-act)}}.pp .c-td{{color:var(--m-neu)}}
-.pp .acts{{flex:none;display:flex;gap:6px}}
-.pp .nw{{flex:none;font-size:11px;padding:0 7px;border-radius:9px;background:color-mix(in srgb,var(--m-acc) 14%,transparent);color:var(--m-acc)}}
-.pp .sb{{flex:none;font-size:11px;padding:0 7px;border-radius:9px;border:.5px dashed var(--m-acc);color:var(--m-acc)}}
-.pp button.ib{{width:30px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius);cursor:pointer}}
-.pp button.ib .ti{{font-size:17px}}
-.pp button.go{{border:.5px solid var(--m-acc);background:color-mix(in srgb,var(--m-acc) 14%,transparent);color:var(--m-acc)}}
-.pp button.go:hover{{background:color-mix(in srgb,var(--m-acc) 26%,transparent)}}
-.pp button.here{{border:.5px solid var(--border);background:transparent;color:var(--m-neu)}}
-.pp button.here:hover{{border-color:var(--border-strong);color:var(--text-primary)}}
-.pp .lg{{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary);margin-top:4px}}
-.pp .lg span{{display:inline-flex;align-items:center;gap:4px}}.pp .lg .ti{{font-size:15px}}
-.pp .tag{{flex:none;font-size:11px;padding:1px 8px;border-radius:10px;background:color-mix(in srgb,var(--m-dec) 14%,transparent);color:var(--m-dec)}}
-.pp .br{{margin-top:8px;padding:5px 10px;border:1px dashed var(--m-acc);border-radius:var(--radius);font-size:12px;color:var(--m-acc);display:flex;gap:6px;flex-wrap:wrap;align-items:center}}
-.pp .br span{{background:color-mix(in srgb,var(--m-acc) 14%,transparent);padding:1px 8px;border-radius:10px}}
-.pp .grp{{font-size:12px;color:var(--m-dec);margin-top:8px}}.pp .grp.a{{color:var(--m-act)}}
-.pp button.go.dec{{border-color:var(--m-dec);background:color-mix(in srgb,var(--m-dec) 14%,transparent);color:var(--m-dec)}}
-.pp button.go.own{{border-color:var(--m-act);background:color-mix(in srgb,var(--m-act) 14%,transparent);color:var(--m-act)}}
-</style>
-<div class="pp"><div class="hd">
-<svg width="76" height="76" viewBox="0 0 64 64" role="img" style="flex:none"><title>پیشرفت</title><desc>{fa(tot['pct'])} درصد</desc><circle cx="32" cy="32" r="27" fill="none" stroke="var(--bg-neutral)" stroke-width="6"/><circle cx="32" cy="32" r="27" fill="none" stroke="var(--m-done)" stroke-width="6" stroke-linecap="round" stroke-dasharray="{circ*tot['pct']/100:.1f} {circ:.1f}" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" style="font-size:14px;font-weight:500;fill:var(--text-primary)">{fa(tot['pct'])}٪</text></svg>
-<div style="min-width:0"><div class="v">{e(plan["title"])}</div><div class="k">{fa(tot['done'])} از {fa(tot['total'])} انجام{new_line} · به‌روز: {e(short_date(plan["updated"]))}</div>
-{f'<div class="now"><i class="ti ti-map-pin" aria-hidden="true"></i> {now}</div>' if now else ''}{wait_line}</div></div>
-{''.join(cards)}
-<div class="lg"><span><i class="ti ti-message-2" aria-hidden="true"></i>همین‌جا</span><span style="color:var(--m-acc)"><i class="ti ti-external-link" aria-hidden="true"></i>جلسهٔ جدید</span><span style="color:var(--m-dec)"><i class="ti ti-scale" aria-hidden="true"></i>تصمیم در جلسهٔ جدید</span><span style="color:var(--m-act)"><i class="ti ti-checks" aria-hidden="true"></i>انجام دادم، جلسهٔ جدید</span></div></div>"""
+    """HTML fragment for show_widget: the host gives the colours, the icons and sendPrompt."""
+    c = Cards(plan, full=False)
+    return (f"<style>{small(asset('cards.css'))}</style>\n{c.render()}\n"
+            f"<script>{small(asset('actions.js'))}\nmasirActions(document.querySelector('.pp'),{as_js(c.messages())})</script>")
 
+
+PAGE_TEXT = {
+    "fa": {"copied": "پیام کپی شد؛ در گفتگو با Claude بچسبانید و بفرستید", "changed": "پلن تازه شد: {n} مورد تغییر کرد",
+           "refreshed": "پلن تازه شد", "checked": "زنده · آخرین بررسی", "offline": "ارتباط با سرور محلی قطع است",
+           "gone": "فایل این پلن دیگر نیست", "unreadable": "فایل الان خوانده نشد؛ نمای قبلی مانده است",
+           "manual": "کپی خودکار نشد. این متن را کپی کنید و در گفتگو با Claude بچسبانید:", "close": "بستن",
+           "all": "همهٔ پلن‌ها", "plans": "پلن‌ها", "none": "هیچ پلنی پیدا نشد"},
+    "en": {"copied": "Message copied. Paste it into your conversation with Claude", "changed": "Plan updated, items changed: {n}",
+           "refreshed": "Plan updated", "checked": "Live · last check", "offline": "Lost the connection to the local server",
+           "gone": "This plan file is gone", "unreadable": "The file could not be read just now; showing the last good view",
+           "manual": "Automatic copy did not work. Copy this text and paste it into your conversation with Claude:", "close": "Close",
+           "all": "All plans", "plans": "Plans", "none": "No plans found"},
+}
+
+
+def render_page(title, body, lang, bar="", messages=None, url="", stamp="", live=False):
+    """A complete page; with live=True it follows its file through plan_server.py."""
+    e, P, T = html.escape, PAGE_TEXT[lang], TEXT[lang]
+    config = as_js({"url": url, "stamp": stamp, "live": live, "messages": messages, "text": P, "locale": T["locale"]})
+    status = '<span class="live" id="live"><span class="dot"></span><span id="state"></span></span>' if live else ""
+    top = f'<div class="bar">{bar}{status}</div>' if bar or status else ""
+    return f"""<!DOCTYPE html>
+<html lang="{lang}" dir="{T["dir"]}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{e(plain(title))}</title><link rel="icon" href="data:,"><style>{asset("cards.css")}{asset("page.css")}</style></head>
+<body><main>{top}<div id="root">{body}</div></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="manual"><form method="dialog"><label for="manualText">{P["manual"]}</label><textarea id="manualText" readonly></textarea><button>{P["close"]}</button></form></dialog>
+<script>window.MASIR={config};</script><script>{asset("actions.js")}{asset("page.js")}</script></body></html>"""
+
+
+def render_html(plan):
+    c = Cards(plan, full=True)
+    return render_page(plan["title"], c.render(), plan["lang"], messages=c.messages())
+
+
+# ---------- command line ----------
 
 def main():
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("plan")
+    ap.add_argument("--check", action="store_true", help="list problems in the file; exit code 1 if the numbers are wrong")
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--html")
+    ap.add_argument("--html", help="write a self-contained card page to this file")
     ap.add_argument("--widget", help="write the chat-widget fragment (show_widget) to this file")
     a = ap.parse_args()
     for stream in (sys.stdout, sys.stderr):
@@ -456,32 +565,41 @@ def main():
             stream.reconfigure(encoding="utf-8")
         except (AttributeError, ValueError):
             pass
-    plan = parse(a.plan)
+    try:
+        plan = parse(a.plan)
+    except (OSError, UnicodeDecodeError) as ex:
+        print(f"Cannot read the plan: {ex}", file=sys.stderr)
+        return 1
+    problems = check(plan)
+    if a.check:
+        for level, line, msg in problems:
+            print(f"{level}: {f'line {line}: ' if line else ''}{msg}")
+        if not problems:
+            print("ok: no problems found")
+        return 1 if any(p[0] == "error" for p in problems) else 0
     if not plan["main"]:
         print("No items found under the main plan heading (## پلن اصلی / ## Main plan).", file=sys.stderr)
         return 1
+    for path, render in ((a.html, render_html), (a.widget, render_widget)):
+        if path:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(render(plan))
     s = summary(plan)
-    if a.html:
-        with open(a.html, "w", encoding="utf-8") as f:
-            f.write(render_html(plan))
-    if a.widget:
-        with open(a.widget, "w", encoding="utf-8") as f:
-            f.write(render_widget(plan))
     if a.json:
         print(json.dumps(s, ensure_ascii=False, indent=2))
-    else:
-        m = s["main"]
-        print(f'{s["title"]}: {m["done"]}/{m["total"]} done ({m["pct"]}%), '
-              f'{m["doing"]} in progress, {m["wait"]} waiting for an owner decision, {m["act"]} waiting for an owner action, '
-              f'{m["todo"]} not started')
-        for st in s["steps"]:
-            print(f'  {st["done"]}/{st["total"]}  {st["step"]}')
-        sd = s["side"]
-        extra = "".join(f', {sd[k]} {t}' for k, t in (("wait", "waiting for an owner decision"),
-                         ("act", "waiting for an owner action")) if sd[k])
-        print(f'  side branches: {sd["done"]}/{sd["total"]} done{extra}')
-        if a.html:
-            print(f"wrote {a.html}")
+        return 0
+    m = s["main"]
+    print(f'{s["title"]}: {m["done"]}/{m["total"]} done ({m["pct"]}%), {m["doing"]} in progress, '
+          f'{m["wait"]} waiting for an owner decision, {m["act"]} waiting for an owner action, {m["todo"]} not started')
+    for st in s["steps"]:
+        print(f'  {st["done"]}/{st["total"]}  {st["step"]}')
+    if plan["side"]:
+        print(f'  side branches (old form): {s["side"]["done"]}/{s["side"]["total"]} done')
+    if problems:
+        print(f"  {len(problems)} problem(s) in the file: run with --check")
+    for path in (a.html, a.widget):
+        if path:
+            print(f"wrote {path}")
     return 0
 
 

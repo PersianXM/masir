@@ -58,25 +58,25 @@ Long projects drift. A bug turns up halfway, a test needs a tool, a decision wai
 
 ## See it
 
-Ask “where are we in the plan?” and Claude opens the plan's live page in its browser pane (below), with two or three lines in the chat: where you stand, and any commits the plan does not show yet. Ask for the cards in the chat and you get this inside the Claude desktop app:
+Ask “where are we in the plan?” and Claude opens the plan's live page in its browser pane, with two or three lines in the chat: where you stand, and any commits the plan does not show yet.
 
 <p align="center">
-  <img src="assets/readme/widget-preview.svg" alt="The plan widget: a progress ring, a waiting-for-you line, and a step card whose open items have icon buttons" width="88%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/plan-dark.png">
+    <img src="assets/readme/plan-light.png" alt="A plan page: progress ring, goal, a waiting-for-you line, and one card per step with icon buttons on every open item" width="88%">
+  </picture>
 </p>
 
-<p align="center"><sub>Shown in English here. The real views are right-to-left with Persian labels, the language this skill was first built for.</sub></p>
+<p align="center"><sub>The real page, drawn from the sample plan below. A Persian plan gives the same page in Persian, right to left.</sub></p>
 
-### A live page that refreshes itself
+- **Open work first.** Long items become one-line headlines that open on request, and finished work is folded away.
+- **It follows the file.** The page checks its plan every 2 seconds while you can see it, redraws itself, keeps what you had opened, and highlights what changed. A refresh costs no tokens.
+- **It shows what the plan may be missing.** Commits made after the plan last changed are listed at the end.
+- **Buttons carry the context.** Outside the chat a button cannot send a message, so it copies one: paste it into the conversation and Claude carries on from that item.
 
-This is what “where are we?” opens by default. Rebuilding the chat widget after every change costs tokens, so `scripts/plan_server.py` serves the same cards on `127.0.0.1`, in Claude's own browser pane:
+The page is read-only, listens on your own machine only, and loads nothing from the network. The first page lists every plan in `docs/plans`.
 
-- the first page lists every plan in `docs/plans` with its progress;
-- each plan page checks its file every 2 seconds and redraws itself when the file changes, so a refresh costs nothing;
-- outside the chat a button cannot send a message, so it copies the message instead: paste it into the conversation and Claude carries on as if the button was clicked.
-
-It only reads the plans, and it listens on your own machine only. Where there is no browser pane (Claude Code in a terminal), or when you ask for text, Claude answers in a few lines instead.
-
-The same plan can also be written out as a self-contained HTML page (`--html`) to open in any browser or share.
+Ask for the cards in the chat and you get a compact version there, with open work only. Where there is no browser pane (Claude Code in a terminal), or when you ask for text, Claude answers in a few lines instead.
 
 ## How it works
 
@@ -115,13 +115,23 @@ Last updated: 2026-12-12
 
 **Goal (fixed):** A customer can pay by card in under a minute, and a failed payment never charges twice.
 
+## Where we are
+The payment form works; one decision is waiting for you.
+
 ## Main plan
-- [x] **1. Cart and totals** (v1.0)
+
+- [x] **1. Cart and totals**
+  - [x] 1.1 Cart page with quantities (v1.0)
+  - [x] 1.2 Tax and shipping in the total (v1.1)
 - [~] **2. Payment form**
   - [x] 2.1 Card fields and validation (v1.2)
   - [x] 2.2 Test payment in the sandbox (log 2026-12-10)
   - [ ] 2.3 Saved cards for returning customers
   - [?] 2.4 Your decision: retry a declined card once, or never — 3 of 40 test declines passed on retry (new step from 2.2, 2026-12-12)
+  - [!] 2.5 Your action: make one real payment with your own card — the result shows in the payment log
+- [ ] **3. Receipts by email**
+  - [ ] 3.1 Receipt template
+  - [ ] 3.2 Resend button for support
 ```
 
 ## Install
@@ -148,10 +158,11 @@ Talk to Claude Code as usual. The skill starts on its own when a project has a p
 /masir show the plan cards
 ```
 
-The script also runs on its own:
+The scripts also run on their own:
 
 ```bash
 python scripts/plan_progress.py docs/plans/<name>.md              # text summary
+python scripts/plan_progress.py docs/plans/<name>.md --check      # find mistakes in the plan file
 python scripts/plan_progress.py docs/plans/<name>.md --json       # numbers for other tools
 python scripts/plan_progress.py docs/plans/<name>.md --html out.html
 python scripts/plan_progress.py docs/plans/<name>.md --widget widget.html
@@ -171,16 +182,22 @@ To open the live page in Claude's browser pane, add it once to the project's `.c
 }
 ```
 
-Claude adds this entry itself the first time you ask “where are we?”, if it is missing. After that the same question opens the page.
+Claude adds this entry itself the first time you ask “where are we?”, if it is missing. After that the same question opens the page. Two projects open at once need two ports; the server says so when a port is taken.
+
+### Check a plan
+
+`--check` finds what makes a plan quietly wrong, and names the line: an item with an unknown mark that is not being counted, a step ticked while work under it is open, a tick without evidence, a repeated number, or a tree that disagrees with the list. It exits with code 1 when the numbers cannot be trusted, so it also fits a commit hook or CI. Claude runs it whenever it updates a plan.
 
 ## Files
 
 | Path | Purpose |
 |---|---|
 | [`SKILL.md`](SKILL.md) | What Claude does and when: creating a plan, answering “where are we?” with the live page, new work mid-way, starting sessions, closing the loop. |
-| [`assets/plan-template.md`](assets/plan-template.md) | The plan file layout. Headings are Persian by default; the script also reads `## Main plan`, `## Where we are` and `## Waiting for the owner`. |
-| [`scripts/plan_progress.py`](scripts/plan_progress.py) | Reads a plan and prints a summary, `--json`, an `--html` page or a `--widget`. Standard library only; never changes the plan. |
+| [`assets/plan-template.en.md`](assets/plan-template.en.md), [`assets/plan-template.md`](assets/plan-template.md) | The plan file layout in English and Persian. The heading language sets the language and direction of every view. |
+| `assets/view/` | Styles and scripts of the cards and the page. |
+| [`scripts/plan_progress.py`](scripts/plan_progress.py) | Reads a plan and prints a summary, `--check` results or `--json`, or writes an `--html` page or a `--widget`. Standard library only; never changes the plan. |
 | [`scripts/plan_server.py`](scripts/plan_server.py) | Live page on `127.0.0.1`: every plan as cards that redraw themselves when the file changes; buttons copy their message. Standard library only, read-only. |
+| [`tests/test_masir.py`](tests/test_masir.py) | Offline tests: `python tests/test_masir.py`. |
 | `assets/readme/` | The images on this page. |
 
 ## License
