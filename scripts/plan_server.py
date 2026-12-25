@@ -13,11 +13,13 @@ Standard library only. Read-only: it never writes the plan files or the reposito
     python plan_server.py [PLANS_DIR] [--port 8765]
 """
 import argparse
+import hashlib
 import html
 import os
 import re
 import subprocess
 import sys
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import quote, unquote
 
@@ -28,6 +30,19 @@ NAME = re.compile(r"^[\w.-]+$")
 HOST = re.compile(r"^(localhost|127\.0\.0\.1)(:\d+)?$", re.I)
 
 
+def folder_id(folder):
+    """Tells a second start of the same project from another project, without giving the path away."""
+    return hashlib.sha256(os.path.normcase(os.path.realpath(folder)).encode()).hexdigest()[:16]
+
+
+def running_id(port):
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/id", timeout=2) as r:
+            return r.read(64).decode("ascii", "replace")
+    except (OSError, ValueError):
+        return ""
+
+
 class Plans:
     def __init__(self, folder):
         self.folder = folder
@@ -35,6 +50,7 @@ class Plans:
         logs = self.git("rev-parse", "--git-path", "logs/HEAD").strip()
         self.head_log = os.path.join(folder, logs) if logs else ""
         self.project = os.path.basename(self.root or folder)
+        self.id = folder_id(folder)
 
     def git(self, *args):
         """Output of a read-only git command, or '' when git or the repository is missing."""
@@ -54,7 +70,7 @@ class Plans:
         return p if NAME.match(name) and os.path.isfile(p) else None
 
     def stamp(self, *names):
-        """Changes when one of the files or the last commit changes. Only file times: no process per check."""
+        """'plans|last commit', from file times only: no process per check."""
         parts = []
         for p in [self.path(n) for n in names] + [self.head_log]:
             try:
@@ -62,14 +78,14 @@ class Plans:
                 parts.append(f"{st.st_mtime_ns}-{st.st_size}" if st else "-")
             except OSError:
                 parts.append("-")
-        return ".".join(parts)
+        return ".".join(parts[:-1]) + "|" + parts[-1]
 
     def commits_since(self, name):
-        """Commits made after the one that last changed this plan, newest first: work it may not show yet."""
+        """Commits of the whole project after the one that last changed this plan, newest first (31 = more than 30)."""
         last = self.git("log", "-1", "--format=%H", "--", name + ".md").strip()
         if not last:
             return []
-        out = self.git("log", "-30", "--format=%h%x1f%as%x1f%s", f"{last}..HEAD", "--", ":/", ":(top,exclude)*.md")
+        out = self.git("log", "-31", "--format=%h%x1f%as%x1f%s", f"{last}..HEAD", "--", ":/", ":(top,exclude)*.md")
         return [tuple(x.split("\x1f", 2)) for x in out.splitlines() if x.count("\x1f") >= 2]
 
     def read(self, name):
@@ -131,6 +147,8 @@ def make_handler(plans):
                 return self.reply(403, "local use only", "text/plain")
             parts = [x for x in unquote(self.path.split("?", 1)[0]).split("/") if x]
             kind, name = (parts + ["", ""])[:2]
+            if parts == ["id"]:
+                return self.reply(200, plans.id, "text/plain")
             if len(parts) > 2 or kind not in ("", "p", "frag", "stamp"):
                 return self.reply(404, "not found", "text/plain")
             if name and not plans.path(name):
@@ -174,6 +192,9 @@ def main():
     try:
         srv = Server(("127.0.0.1", a.port), make_handler(Plans(folder)))
     except OSError as ex:
+        if running_id(a.port) == folder_id(folder):
+            print(f"Already running for this folder: open http://127.0.0.1:{a.port}/ (no need for another port)")
+            return 0
         print(f"Port {a.port} is not free ({ex}). Another project may be using it: choose another --port.", file=sys.stderr)
         return 1
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")

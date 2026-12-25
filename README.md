@@ -69,9 +69,9 @@ Ask “where are we in the plan?” and Claude opens the plan's live page in its
 
 <p align="center"><sub>The real page, drawn from the sample plan below. A Persian plan gives the same page in Persian, right to left.</sub></p>
 
-- **Open work first.** Long items become one-line headlines that open on request, and finished work is folded away.
+- **Open work first.** Long items become one-line headlines that open on request, finished work is folded away, and an item that waits for another one says so.
 - **It follows the file.** The page checks its plan every 2 seconds while you can see it, redraws itself, keeps what you had opened, and highlights what changed. A refresh costs no tokens.
-- **It shows what the plan may be missing.** Commits made after the plan last changed are listed at the end.
+- **Nothing is hidden.** Every line of the main plan is on the page or listed as a problem. Commits made in the project after the plan last changed are listed at the end.
 - **Buttons carry the context.** Outside the chat a button cannot send a message, so it copies one: paste it into the conversation and Claude carries on from that item.
 
 The page is read-only, listens on your own machine only, and loads nothing from the network. The first page lists every plan in `docs/plans`.
@@ -142,7 +142,13 @@ Clone it into your personal skills folder:
 git clone https://github.com/PersianXM/masir ~/.claude/skills/masir
 ```
 
-Or keep it anywhere and link the folder into `~/.claude/skills/masir`. On Windows:
+In Windows PowerShell:
+
+```powershell
+git clone https://github.com/PersianXM/masir "$HOME\.claude\skills\masir"
+```
+
+Or keep it anywhere and link the folder there. On Windows:
 
 ```powershell
 New-Item -ItemType Junction -Path $HOME\.claude\skills\masir -Target <folder>
@@ -158,15 +164,15 @@ Talk to Claude Code as usual. The skill starts on its own when a project has a p
 /masir show the plan cards
 ```
 
-The scripts also run on their own:
+The scripts also run on their own, from your project's folder (use `python3` where there is no `python`):
 
 ```bash
-python scripts/plan_progress.py docs/plans/<name>.md              # text summary
-python scripts/plan_progress.py docs/plans/<name>.md --check      # find mistakes in the plan file
-python scripts/plan_progress.py docs/plans/<name>.md --json       # numbers for other tools
-python scripts/plan_progress.py docs/plans/<name>.md --html out.html
-python scripts/plan_progress.py docs/plans/<name>.md --widget widget.html
-python scripts/plan_server.py docs/plans --port 8765                 # live page: http://127.0.0.1:8765/
+python <skill-folder>/scripts/plan_progress.py docs/plans/<name>.md              # text summary
+python <skill-folder>/scripts/plan_progress.py docs/plans/<name>.md --check      # find mistakes in the plan file
+python <skill-folder>/scripts/plan_progress.py docs/plans/<name>.md --json       # numbers for other tools
+python <skill-folder>/scripts/plan_progress.py docs/plans/<name>.md --html out.html
+python <skill-folder>/scripts/plan_progress.py docs/plans/<name>.md --widget widget.html
+python <skill-folder>/scripts/plan_server.py docs/plans --port 8765                 # live page: http://127.0.0.1:8765/
 ```
 
 To open the live page in Claude's browser pane, add it once to the project's `.claude/launch.json`:
@@ -186,7 +192,7 @@ Claude adds this entry itself the first time you ask “where are we?”, if it 
 
 ### Check a plan
 
-`--check` finds what makes a plan quietly wrong, and names the line: an item with an unknown mark that is not being counted, a step ticked while work under it is open, a tick without evidence, a repeated number, or a tree that disagrees with the list. It exits with code 1 when the numbers cannot be trusted, so it also fits a commit hook or CI. Claude runs it whenever it updates a plan.
+`--check` finds what makes a plan quietly wrong, and names the line: an item with an unknown mark that is not being counted, text the page cannot show, a step ticked while work under it is open, a tick without evidence, a repeated number, or a tree that disagrees with the list. It exits with code 1 when the numbers cannot be trusted, so it also fits a commit hook or CI. Claude runs it whenever it updates a plan.
 
 ## Files
 
@@ -194,6 +200,7 @@ Claude adds this entry itself the first time you ask “where are we?”, if it 
 |---|---|
 | [`SKILL.md`](SKILL.md) | What Claude does and when: creating a plan, answering “where are we?” with the live page, new work mid-way, starting sessions, closing the loop. |
 | [`assets/plan-template.en.md`](assets/plan-template.en.md), [`assets/plan-template.md`](assets/plan-template.md) | The plan file layout in English and Persian. The heading language sets the language and direction of every view. |
+| [`references/button-messages.md`](references/button-messages.md) | What Claude does when a plan button's message arrives. |
 | `assets/view/` | Styles and scripts of the cards and the page. |
 | [`scripts/plan_progress.py`](scripts/plan_progress.py) | Reads a plan and prints a summary, `--check` results or `--json`, or writes an `--html` page or a `--widget`. Standard library only; never changes the plan. |
 | [`scripts/plan_server.py`](scripts/plan_server.py) | Live page on `127.0.0.1`: every plan as cards that redraw themselves when the file changes; buttons copy their message. Standard library only, read-only. |

@@ -14,7 +14,11 @@ a{color:inherit}
 .pp .goal{margin:2px 0 4px;font-size:13px;line-height:1.75;color:var(--text-secondary)}
 .pp .card{padding:14px 18px}
 .pp ul{font-size:14px}.pp .b p{font-size:13px;white-space:pre-line}
-.pp .jump{border:0;background:none;padding:0 2px;color:var(--c);cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.pp .jump{border:0;background:none;padding:0 2px;color:var(--t);cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.pp summary.ttl{list-style:none}.pp summary.ttl::-webkit-details-marker{display:none}
+.pp summary.ttl::before{content:"";border-block:4px solid transparent;border-inline-start:6px solid var(--neu)}
+.pp [open]>summary.ttl::before{transform:rotate(90deg)}.pp[dir=rtl] [open]>summary.ttl::before{transform:rotate(-90deg)}
+.pp .fold p{margin:4px 0;line-height:1.8}
 .pp .fold{margin-top:8px;font-size:13px;color:var(--text-secondary)}
 .pp .fold>ul{padding-inline-start:4px}
 .pp .extra{margin-top:12px;font-size:13px;color:var(--text-secondary)}

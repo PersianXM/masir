@@ -24,8 +24,12 @@ import zlib
 VIEW = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "view")
 TO_LATIN = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
 TO_FA = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
-ITEM = re.compile(r"^(\s*)[-*]\s+\[([ xX~?!])\]\s+(.*)$")
-LOOKS_LIKE_ITEM = re.compile(r"^\s*[-*+]\s*\[[^\]]{0,3}\](?!\()")
+ITEM = re.compile(r"^(\s*)(?:[-*+]|(\d+)[.)])\s+\[([ xX~?!])\]\s+(.*)$")
+LOOKS_LIKE_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s*\[(?:[^\]]{0,3}|done|todo|doing|wip|blocked|skipped|in progress)\](?![(\[:])", re.I)
+BULLET = re.compile(r"^[\u200e\u200f]*(?:[-*+]|\d+[.)])\s+")
+CLOSED = re.compile(r"(?:وضعیت|status):\s*(?:بسته(?: شد)?|closed)(?=$|\s*[(،,.\d])")
+NEEDS = re.compile(r"(?:پس از|بعد از|وابسته به|after|depends on|blocked by)\s+(?:(?:تصمیم|مورد|گام|decision|item|step)\s+)?"
+                   r"(\d+(?:\.\d+)+(?:\s*(?:،|,|و|and)\s*\d+(?:\.\d+)+)*)", re.I)
 STATUS = {"x": "done", "X": "done", "~": "doing", " ": "todo", "?": "wait", "!": "act"}
 HEADS = {
     "main": ("پلن اصلی", "main plan"),
@@ -44,9 +48,10 @@ TEXT = {
                  "wait": "منتظر تصمیم شما", "act": "منتظر اقدام شما"},
         "of": "{0} از {1} انجام", "added": "{0} گام در حین کار اضافه شد", "updated": "به‌روز: {0}",
         "waiting": "منتظر شما:", "wait": "{0} تصمیم", "act": "{0} کار", "new": "تازه", "new_tip": "گام تازه {0}",
-        "side": "فرعی", "side_title": "شاخه‌های فرعی", "folded": "{0} مورد انجام‌شده", "closed": "بسته",
-        "plan": "پلن {0}", "item": "مورد {0}", "side_item": "مورد فرعی از {0}", "side_loose": "مورد فرعی",
-        "commits": "{0} commit پس از آخرین تغییر این فایل", "problems": "{0} نکته در فایل پلن",
+        "side": "فرعی", "side_title": "شاخه‌های فرعی", "folded": "{0} مورد انجام‌شده", "notes": "{0} یادداشت", "more": "{0} خط دیگر در فایل پلن",
+        "needs": "پس از {0}", "needs_tip": "تا پایان {0} صبر می‌کند", "old_wait": "بخش «منتظر مالک» در فایل: {0} خط", "closed": "بسته",
+        "plan": "پلن {0}", "item": "مورد {0}", "under": "موردی زیر {0}", "side_item": "مورد فرعی از {0}", "side_loose": "مورد فرعی",
+        "commits": "{0} commit در کل پروژه پس از آخرین تغییر این فایل", "problems": "{0} نکته در فایل پلن",
         "legend": {"here": "همین‌جا", "go": "جلسهٔ جدید", "wait": "تصمیم در جلسهٔ جدید", "act": "انجام دادم، جلسهٔ جدید"},
         # per kind: label here, message here, label new session, message new session
         "msg": {
@@ -64,9 +69,10 @@ TEXT = {
                  "wait": "waiting for your decision", "act": "waiting for your action"},
         "of": "{0} of {1} done", "added": "{0} added along the way", "updated": "updated {0}",
         "waiting": "Waiting for you:", "wait": "{0} to decide", "act": "{0} to do", "new": "new", "new_tip": "New step {0}",
-        "side": "side", "side_title": "Side branches", "folded": "{0} done", "closed": "closed",
-        "plan": "Plan {0}", "item": "item {0}", "side_item": "side item from {0}", "side_loose": "side item",
-        "commits": "Commits since this file last changed: {0}", "problems": "Notes on the plan file: {0}",
+        "side": "side", "side_title": "Side branches", "folded": "{0} done", "notes": "Notes: {0}", "more": "{0} more lines in the plan file",
+        "needs": "after {0}", "needs_tip": "Waits until {0} is done", "old_wait": "“Waiting for the owner” section in the file, lines: {0}", "closed": "closed",
+        "plan": "Plan {0}", "item": "item {0}", "under": "an item under {0}", "side_item": "side item from {0}", "side_loose": "side item",
+        "commits": "Commits in the whole project since this file last changed: {0}", "problems": "Notes on the plan file: {0}",
         "legend": {"here": "continue here", "go": "new session", "wait": "decide in a new session", "act": "done, new session"},
         "msg": {
             "go": ["Continue here", "{r}: continue here",
@@ -104,20 +110,30 @@ def section_of(title):
 
 def parse(path):
     with open(path, encoding="utf-8-sig") as f:
-        return parse_text(f.read())
+        plan = parse_text(f.read())
+    parts = os.path.abspath(path).replace("\\", "/").split("/")
+    plan["file"] = "/".join(parts[-3:] if parts[-3:-1] == ["docs", "plans"] else parts[-1:])
+    return plan
 
 
 def parse_text(text):
-    plan = {"title": "", "goal": "", "updated": "", "closed": False, "lang": "fa", "now": [], "wait": [],
+    """Every line of the main plan ends up in an item, in an item's notes, or in plan["problems"]."""
+    plan = {"title": "", "file": "", "goal": "", "updated": "", "closed": False, "lang": "fa", "now": [], "wait": [],
             "main": [], "side": [], "tree": {}, "problems": []}
-    sec, code, stack, last = None, None, [], None
+    sec, headed, fence, comment, stack, last = None, False, None, 0, [], None
     for no, line in enumerate(text.splitlines(), 1):
         s = line.strip()
-        if s.startswith("```"):
-            code = None if code else no
+        if comment or (s.startswith("<!--") and not fence):
+            comment = 0 if "-->" in s else comment or no
+            continue
+        mark = s[:3] if s[:3] in ("```", "~~~") else ""
+        if mark and (not fence or fence[0] == mark):
+            if not fence and sec in ("main", "side") and stack:
+                plan["problems"].append(("warn", no, "a code block inside the plan is not shown in the views"))
+            fence = None if fence else (mark, no)
             last = None
             continue
-        if code:
+        if fence:
             m = re.match(r"class\s+([\w,\s]+?)\s+(\w+)\s*;?$", s)  # Mermaid: class M1,M2 done
             if m:
                 for name in re.split(r"[,\s]+", m.group(1)):
@@ -127,42 +143,62 @@ def parse_text(text):
             plan["title"] = clean(line[2:])
             continue
         if line.startswith("## "):
-            sec, stack, last = section_of(line[3:]), [], None
+            sec, headed, stack, last = section_of(line[3:]), True, [], None
             if sec == "main":
                 plan["lang"] = "en" if re.search(r"[a-z]", line[3:], re.I) else "fa"
             continue
         low = s.lower().replace("*", "")
-        if not plan["goal"] and (low.startswith("هدف نهایی") or low.startswith("goal")) and ":" in s:
-            plan["goal"] = clean(s.split(":", 1)[1].strip().strip("*"))
-        if not plan["updated"] and (low.startswith("آخرین به‌روزرسانی") or low.startswith("last updated")) and ":" in s:
-            plan["updated"] = clean(s.split(":", 1)[1].strip().strip("*"))
-        if low.startswith(("وضعیت:", "status:")) and re.search(r"بسته|closed", low):
-            plan["closed"] = True
+        if not headed:
+            if not plan["goal"] and (low.startswith("هدف نهایی") or low.startswith("goal")) and ":" in s:
+                plan["goal"] = clean(s.split(":", 1)[1].strip().strip("*"))
+            if not plan["updated"] and (low.startswith("آخرین به‌روزرسانی") or low.startswith("last updated")) and ":" in s:
+                plan["updated"] = clean(s.split(":", 1)[1].strip().strip("*"))
+            if CLOSED.match(low):
+                plan["closed"] = True
+        if not s:
+            last = None
+            continue
         if sec in ("now", "wait"):
-            if s:
-                plan[sec].append(clean(s.lstrip("-* ")))
+            plan[sec].append(clean(BULLET.sub("", s)))
             continue
         if sec not in ("main", "side"):
             continue
+        indent = len(line.expandtabs(4)) - len(line.expandtabs(4).lstrip())
         m = ITEM.match(line)
-        if not m:
-            if LOOKS_LIKE_ITEM.match(line):
-                plan["problems"].append(("error", no, "not counted, unknown mark: " + s[:60]))
-                last = None
-            elif last and s and line[0] in " \t" and not re.match(r"[-*+]\s", s):
-                last["text"] = clean(last["text"] + " " + s)  # a wrapped line belongs to its item
+        if m:
+            words = clean(m.group(4))
+            if m.group(2) and not item_no(words):  # "1. [ ] Cart": the list number is the item's number
+                words = f"{m.group(2)}. {words}"
+            node = {"status": STATUS[m.group(3)], "text": words, "children": [], "notes": [], "line": no, "indent": indent}
+            while stack and stack[-1]["indent"] >= indent - 1:  # one stray space is not a new level
+                stack.pop()
+            (stack[-1]["children"] if stack else plan[sec]).append(node)
+            stack.append(node)
+            last = node
+        elif LOOKS_LIKE_ITEM.match(line):
+            plan["problems"].append(("error", no, "not counted, unknown mark: " + s[:60]))
+            last = None
+        elif last and indent and not BULLET.match(s):  # a wrapped line belongs to the line above it
+            if last["notes"]:
+                last["notes"][-1][1] += " " + clean(s)
             else:
-                last = None
-            continue
-        depth = len(m.group(1).expandtabs(2)) // 2
-        last = {"status": STATUS[m.group(2)], "text": clean(m.group(3)), "children": [], "line": no}
-        while stack and stack[-1][0] >= depth:
-            stack.pop()
-        (stack[-1][1]["children"] if stack else plan[sec]).append(last)
-        stack.append((depth, last))
-    if code:
-        plan["problems"].append(("error", code, "code block is never closed: everything after it is ignored"))
+                last["text"] += " " + clean(s)
+        else:
+            owner = next((n for n in reversed(stack) if n["indent"] < indent), None)
+            if owner:
+                owner["notes"].append([indent - owner["indent"], clean(BULLET.sub("", s).strip("\u200e\u200f"))])
+                last = owner
+            elif not re.fullmatch(r"[-*_]{3,}", s):
+                plan["problems"].append(("warn", no, "not shown in the views, it belongs to no item: " + s[:60]))
+    for start, what in ((fence and fence[1], "code block"), (comment, "comment")):
+        if start:
+            plan["problems"].append(("error", start, what + " is never closed: everything after it is ignored"))
     return plan
+
+
+def item_no(text):
+    m = NUMBER.match(norm(text))
+    return m.group(1) if m else None
 
 
 # ---------- counting ----------
@@ -201,11 +237,6 @@ def step_state(step, c):
     return "todo"
 
 
-def item_no(text):
-    m = NUMBER.match(norm(text))
-    return m.group(1) if m else None
-
-
 def new_step(text):
     """('text without the tag', 'from 2.9, 2026-12-12') for a step found on the way, else (text, None)."""
     m = NEW_TAG.search(text)
@@ -223,6 +254,14 @@ def origin_step(text):
     m = (re.search(r"(?:—|-)\s*(?:از|from)\s*(\d+(?:\.\d+)*)", norm(text))
          or re.search(r"(?:کنار|beside)\s*(\d+(?:\.\d+)*)", norm(text)))
     return m.group(1) if m else None
+
+
+def open_needs(node, plan):
+    """Numbers of the unfinished items this one says it comes after ('پس از ۲.۹', 'depends on 2.3')."""
+    named = {n for m in NEEDS.finditer(norm(node["text"])) for n in re.findall(r"\d+(?:\.\d+)+", m.group(1))}
+    own = item_no(node["text"]) or ""
+    return [no for x in walk(plan["main"]) for no in [item_no(x["text"])]
+            if no in named and no != own and not own.startswith(no + ".") and not all_done(x)]
 
 
 def summary(plan):
@@ -247,6 +286,9 @@ def check(plan):
             warn(0, f"no {name}")
     if not re.search(r"\d{4}-\d{2}-\d{2}", norm(plan["updated"])):
         warn(0, "no date in «آخرین به‌روزرسانی» / Last updated")
+    if plan["wait"]:
+        warn(0, "old «منتظر مالک» / Waiting for the owner section: a second list that goes stale. "
+                "Move what is still open into [?] and [!] items")
     if plan["now"] and len(short_now(plan["now"], 999)) > 90:
         warn(0, "the first sentence of «الان کجاییم» / Where we are is longer than 90 characters")
     seen = {}
@@ -257,6 +299,8 @@ def check(plan):
             if no in seen:
                 warn(n["line"], f"number {no} is already used on line {seen[no]}")
             seen.setdefault(no, n["line"])
+        if not all_done(n) and split_text(headline(text)[1])[0].endswith("…"):
+            warn(n["line"], f"{name}: the first clause is too long for a headline and is cut in the views")
         if n["children"]:
             c = count([n])
             if n["status"] == "done" and c["done"] < c["total"]:
@@ -265,7 +309,7 @@ def check(plan):
                 warn(n["line"], f"everything under {name} is done but it is not ticked")
             continue
         body = re.sub(r"^[\d.)\s]+", "", norm(text))
-        if n["status"] == "done" and not re.search(r"[(`]|\d{4}-\d{2}-\d{2}| — ", new_step(text)[0]):
+        if n["status"] == "done" and not n["notes"] and not re.search(r"[(`]|\d{4}-\d{2}-\d{2}| — ", new_step(text)[0]):
             warn(n["line"], f"{name} is ticked without evidence")
         if n["status"] == "wait" and not re.match(r"(تصمیم شما|your decision)", body, re.I):
             warn(n["line"], f"{name} should start with «تصمیم شما: …» / Your decision: …")
@@ -293,22 +337,31 @@ def short_date(updated):
 
 
 def short_now(lines, limit=90):
-    """First sentence of «الان کجاییم», plain and short."""
+    """First sentence of «الان کجاییم» / Where we are, plain and short."""
     if not lines:
         return ""
-    t = re.split(r"[.:](?:\s|$)", plain(lines[0]), maxsplit=1)[0].strip()
+    t = re.split(r"\.(?:\s|$)", plain(lines[0]), maxsplit=1)[0].strip()
     return t if len(t) <= limit else t[:limit - 1].rstrip() + "…"
+
+
+SOURCE = re.compile(r"\s*\(([^()]*(?:/|\.md|\d{4}-\d{2}-\d{2})[^()]*)\)")
 
 
 def step_title(text):
     """Main-step title for a card: no file paths, sources or dates in brackets."""
-    t = plain(text.split(" — ")[0])
-    return re.sub(r"\s*\([^()]*(?:/|\.md|\d{4}-\d{2}-\d{2})[^()]*\)", "", t).strip()
+    return SOURCE.sub("", plain(text.split(" — ")[0])).strip()
 
 
 def plan_name(plan):
-    t = plan["title"].split(":", 1)[-1].strip()
-    return re.sub(r"\s*\(.*?\)\s*$", "", t) or t
+    t = re.sub(r"^(?:پلن|plan)\s*:\s*", "", plain(plan["title"]), flags=re.I).strip()
+    return re.sub(r"\s*\([^()]*\)\s*$", "", t) or t
+
+
+def headline(text):
+    """(number or None, the text after it without the new-step tag)"""
+    t = new_step(text)[0]
+    m = NUMBER.match(norm(t))
+    return (m.group(1), t[m.end():].strip()) if m else (None, t)
 
 
 def split_text(text, limit=110):
@@ -325,7 +378,11 @@ def split_text(text, limit=110):
         depth += (ch in "([«") - (ch in ")]»")
         if i >= (45 if ch == ":" else 20) and depth <= 0 and ch in ".؛;:" and t[i + 1:i + 2] == " ":
             return t[:i], t[i + 1:].strip()
-    return t[:limit].rsplit(" ", 1)[0].rstrip("،,؛;:( ") + "…", t
+    at = t[:limit].rfind(" ") if " " in t[:limit] else limit
+    bracket = t[:at].rfind("(")
+    if bracket >= 20 and ")" not in t[bracket:at]:
+        at = bracket  # do not stop inside a bracket
+    return t[:at].rstrip("،,؛;:( ") + "…", "…" + t[at:].strip()
 
 
 # ---------- cards (chat widget and page) ----------
@@ -374,24 +431,30 @@ class Cards:
         done = [x for x in nodes if all_done(x)]
         return (f"<ul>{opened}</ul>" if opened else "") + self.fold(done, pid, f"{pid}{side or ''}", side)
 
+    def notes(self, notes):
+        """The plain bullets under an item, with their own indentation."""
+        base = min((d for d, _ in notes), default=0)
+        return "".join(f'<p style="margin-inline-start:{(d - base) * 7 + 10}px">{self.tx(plain(t))}</p>' for d, t in notes)
+
     def row(self, node, pid, side=None, step=False):
         e, T, st = html.escape, self.T, node["status"]
-        text, new = new_step(node["text"])
-        no = item_no(text)
+        new = new_step(node["text"])[1]
+        no, text = headline(node["text"])
         iid = no or pid
-        head, rest = split_text(text[NUMBER.match(norm(text)).end():].strip() if no else text)
-        attr = ""
+        head, rest = split_text(text)
+        attr, notes = "", node["notes"]
         if not node["children"] and st != "done":
-            ref = (T["item"].format(self.n(iid)) if side is None
+            ref = (T["item" if no else "under"].format(self.n(iid)) if side is None
                    else T["side_item"].format(self.n(side)) if side else T["side_loose"])
             attr = f' data-r="{e(ref)}" data-k="{st if st in ("wait", "act") else "go"}"'
             if step:  # the card's title already says it: show the rest, keep the title for the message
                 attr += f' data-t="{e(head)}"'
                 head, rest = split_text(rest) if rest else (T["pill"][st], "")
-                no = None
+                no, notes = None, []
         key = e(f"{iid}|{head[:40]}")
         if self.full:
-            attr += f' data-key="{key}" data-v="{zlib.crc32((st + text).encode()):x}"'
+            state = st + node["text"] + repr(node["notes"])
+            attr += f' data-key="{key}" data-v="{zlib.crc32(state.encode()):x}"'
         elif len(rest) > 180:
             rest = rest[:180].rsplit(" ", 1)[0] + "…"
         label = (f'<span class="no">{self.n(no)}</span>' if no else "") + f'<span class="h">{self.tx(head)}</span>'
@@ -399,23 +462,35 @@ class Cards:
             label += f'<span class="nw">{T["side"]}</span>'
         if new is not None:
             label += f'<span class="nw" title="{e(T["new_tip"].format(new).strip())}">{T["new"]}</span>'
-        if rest:
+        needs = open_needs(node, self.p) if attr and st != "done" and not node["children"] else []
+        if needs:
+            what = self.n("، ".join(needs) if self.lang == "fa" else ", ".join(needs))
+            label += f'<span class="nw hold" title="{e(T["needs_tip"].format(what))}">{T["needs"].format(what)}</span>'
+        body = f"<p>{self.tx(rest)}</p>" if rest else ""
+        if notes:
+            body += self.notes(notes) if self.full else f'<p>{T["more"].format(self.n(len(notes)))}</p>'
+        if body:
             hook = f' data-d="{key}"' if self.full else ""
-            label = f"<details{hook}><summary>{label}</summary><p>{self.tx(rest)}</p></details>"
+            label = f"<details{hook}><summary>{label}</summary>{body}</details>"
         kids = ""
         if node["children"]:
             kids = ("<ul>" + "".join(self.row(x, iid, side) for x in node["children"]) + "</ul>"
                     if all_done(node) and self.full else self.items(node["children"], iid, side))
-        return (f'<li class="{st}"{attr}><i class="ti ti-{ICON[st]}" aria-hidden="true"></i>'
+        return (f'<li class="{st}"{attr}><i class="ti ti-{ICON[st]}" role="img" aria-label="{T["pill"][st]}"></i>'
                 f'<div class="b">{label}{kids}</div></li>')
 
-    def card(self, title, nodes_html, st=None, c=None):
+    def card(self, title, body, st=None, c=None):
+        if st == "done":  # a finished step is one line
+            line = f'{html.escape(title)}<span class="pill">{self.T["pill"][st]}</span>'
+            if not body:
+                return f'<div class="card done"><div class="ttl">{line}</div></div>'
+            return f'<details class="card done" data-d="c{html.escape(title)}"><summary class="ttl">{line}</summary>{body}</details>'
         pill = bar = ""
         if st:
             pill = f'<span class="pill">{self.T["pill"][st]}</span>'
             bar = (f'<div class="pb"><i style="width:{c["pct"]}%"></i></div>'
                    f'<div class="k">{self.T["of"].format(self.n(c["done"]), self.n(c["total"]))}</div>')
-        return f'<div class="card {st or ""}"><div class="ttl">{html.escape(title)}{pill}</div>{bar}{nodes_html}</div>'
+        return f'<div class="card {st or ""}"><div class="ttl">{html.escape(title)}{pill}</div>{bar}{body}</div>'
 
     def ring(self, pct, size=76):
         circ = 2 * 3.14159 * 27
@@ -453,14 +528,18 @@ class Cards:
         return f'<div class="now"><i class="ti ti-map-pin" aria-hidden="true"></i> {html.escape(t)}</div>' if t else ""
 
     def messages(self):
-        kinds = {x["status"] if x["status"] in ("wait", "act") else "go"
-                 for x in leaves(self.p["main"] + self.p["side"]) if x["status"] != "done"}
-        return {"p": self.T["plan"].format(self.name), **{k: v for k, v in self.T["msg"].items() if k in kinds}}
+        """The page gets every kind, because a new one can appear while it is open; the widget only those it shows."""
+        name = self.T["plan"].format(self.name) + (f' ({self.p["file"]})' if self.p["file"] else "")
+        return {"p": name, **{k: v for k, v in self.T["msg"].items() if self.full or k in self.kinds()}}
+
+    def kinds(self):
+        return {x["status"] if x["status"] in ("wait", "act") else "go"
+                for x in leaves(self.p["main"] + self.p["side"]) if x["status"] != "done"}
 
     def legend(self):
-        L, kinds = self.T["legend"], self.messages()
+        L, kinds = self.T["legend"], self.kinds()
         icon = {"go": ("external-link", "--acc"), "wait": ("scale", "--dec"), "act": ("checks", "--act")}
-        spans = [f'<span style="color:var({c})"><i class="ti ti-{i}" aria-hidden="true"></i> {L[k]}</span>'
+        spans = [f'<span style="--c:var({c})"><i class="ti ti-{i}" aria-hidden="true"></i> {L[k]}</span>'
                  for k, (i, c) in icon.items() if k in kinds]
         if not spans:
             return ""
@@ -476,10 +555,19 @@ class Cards:
         for s in p["main"]:
             c, no = count([s]), item_no(s["text"]) or ""
             st = step_state(s, c)
-            if s["children"]:
-                body = self.items(s["children"], no)
-            else:
+            if not s["children"]:
                 body = f"<ul>{self.row(s, no, step=True)}</ul>" if st != "done" else ""
+            elif st == "done" and self.full:
+                body = "<ul>" + "".join(self.row(x, no) for x in s["children"]) + "</ul>"
+            else:
+                body = self.items(s["children"], no)
+            rest = SOURCE.findall(plain(s["text"].split(" — ")[0]))  # what the title leaves out
+            if s["children"] or st == "done":
+                rest += s["text"].split(" — ", 1)[1:]
+            own = [[0, x] for x in rest] + s["notes"]
+            if own and self.full:
+                body += (f'<details class="fold" data-d="n{html.escape(no)}"><summary>{self.T["notes"].format(self.n(len(own)))}'
+                         f"</summary>{self.notes(own)}</details>")
             for b in by_step.pop(no, []):
                 body += self.items([b], no, origin_step(b["text"]))
             cards.append(self.card(step_title(s["text"]), body, st, c))
@@ -491,9 +579,13 @@ class Cards:
         goal = f'<div class="goal">{e(plain(p["goal"]))}</div>' if self.full and p["goal"] else ""
         tag = "h1" if self.full else "div"
         extra = ""
+        if p["wait"] and self.full:
+            rows = "".join(f"<li>{self.tx(plain(w))}</li>" for w in p["wait"])
+            extra += (f'<details class="extra" data-d="oldwait"><summary>{T["old_wait"].format(self.n(len(p["wait"])))}'
+                      f"</summary><ul>{rows}</ul></details>")
         if commits:
-            rows = "".join(f"<li><code>{e(h)}</code> {e(d)} · <bdi>{e(t)}</bdi></li>" for h, d, t in commits)
-            extra += (f'<details class="extra" data-d="commits"><summary>{T["commits"].format(self.n(len(commits)))}'
+            rows = "".join(f"<li><code>{e(h)}</code> {e(d)} · <bdi>{e(t)}</bdi></li>" for h, d, t in commits[:30])
+            extra += (f'<details class="extra" data-d="commits"><summary>{T["commits"].format(self.n(min(len(commits), 30)) + ("+" if len(commits) > 30 else ""))}'
                       f"</summary><ul>{rows}</ul></details>")
         if problems:
             rows = "".join(f'<li dir="ltr">{f"line {ln}: " if ln else ""}{e(m)}</li>' for _, ln, m in problems)
@@ -502,7 +594,7 @@ class Cards:
         return (f'<div class="pp" dir="{T["dir"]}"><div class="hd">{self.ring(count(p["main"])["pct"])}'
                 f'<div style="min-width:0"><{tag} class="v">{e(plain(p["title"]))}</{tag}>{goal}'
                 f'<div class="k">{self.facts()}</div>{self.now()}{self.waiting()}</div></div>'
-                f'{"".join(cards)}{self.legend()}{extra}</div>')
+                f'{"".join(cards)}{self.legend()}<div class="extras">{extra}</div></div>')
 
 
 def as_js(value):

@@ -5,7 +5,7 @@ description: Keeps one living plan file per multi-step project (docs/plans/NAME.
 
 # Masir (مسیر) — project plan
 
-One Markdown file per project, in the project's repo at `docs/plans/<name>.md` (kebab-case name, e.g. `checkout-flow.md`). It holds a fixed goal, the plan (every step needed to reach the goal, including steps found along the way), and what waits for the owner. The file is the single source of truth; every view (tree, cards, percentages) is generated from it, never typed by hand.
+One Markdown file per project, in the project's repo at `docs/plans/<name>.md` (kebab-case name, e.g. `checkout-flow.md`). It holds a fixed goal and every step needed to reach it, including steps found along the way and what waits for the owner. The file is the single source of truth; every view (tree, cards, percentages) is generated from it, never typed by hand.
 
 Write the plan in the user's language (Persian for a Persian-speaking owner; keep code names, versions and paths in Latin). Use the headings of the template exactly (`assets/plan-template.md` in Persian, `assets/plan-template.en.md` in English): `scripts/plan_progress.py` finds sections by them. The language of the main-plan heading sets the language, direction and button messages of every view.
 
@@ -26,7 +26,7 @@ Wording of `[?]` and `[!]` items (the owner often reads them without the rest of
 
 Every item ends with its evidence in parentheses: version, commit, date, or file.
 
-Put what the item is in its first clause, short enough to be read as a headline (up to about 100 characters), then « — » or a full stop, then the details. The views show the headline and open the rest on request.
+Put what the item is in its first clause, short enough to be read as a headline (up to about 100 characters), then « — » or a full stop, then the details. The views show the headline and open the rest on request. Longer evidence goes in plain bullets under the item; the page shows them with its details. An item that must wait for another says so with its number («پس از ۲.۹», "after 2.9"): the views mark it while that item is open.
 
 A step that was not in the first plan but turned out to be needed on the way ends with «(گام تازه، YYYY-MM-DD)», optionally «(گام تازه از ۲.۹، YYYY-MM-DD)»; in English "(new step from 2.9, YYYY-MM-DD)". The views show a small «تازه» tag on it and count such steps in the header, so the plan's growth stays visible.
 
@@ -48,14 +48,14 @@ Answer in text (a few lines: done, current position, what is left, what waits fo
 
 ## 3. New work shows up mid-work
 The plan holds only steps toward the goal; there is no «side branches» section. Ask one question: is this work needed to reach the goal?
-- **Needed** (a bug that blocks the goal, a missing piece, a decision the next step depends on): it is a step. Tell the user in one line: «این کار برای رسیدن به هدف لازم است؛ گام تازهٔ N.M زیر مرحلهٔ N می‌شود». Add it under the step it came from with the next free number and «(گام تازه، YYYY-MM-DD)», then let the user choose: do it now, later, or in its own session. Progress goes down a little; that is the honest number.
+- **Needed** (a bug that blocks the goal, a missing piece, a decision the next step depends on): it is a step. Add it under the step it came from with the next free number and «(گام تازه، YYYY-MM-DD)», and tell the user in one line before starting it: «این کار برای رسیدن به هدف لازم است؛ گام تازهٔ N.M زیر مرحلهٔ N شد». The user chooses when: now, later, or in its own session. Progress goes down a little; that is the honest number.
 - **Not needed for this goal** (a tool, a tidy-up, another feature released at the same time): it does not enter this plan. Record it where the project records such work (changelog, known issues), or give it its own plan if it is large. Say so in one line.
-- Never let new work silently replace a step. Removing or replacing an existing step needs the user's decision.
+- Changing the goal, or removing or replacing an existing step, needs the user's decision first.
 
-Old plans may still have a «شاخه‌های فرعی» section. When you touch one, offer to move it: needed items become new steps (with their origin and date), the rest leave the plan. Show the list first; move only on the user's yes.
+Old plans may still have a «شاخه‌های فرعی» section. When you touch one, offer to move it: needed items become new steps (with their origin and date), the rest leave the plan. The same goes for a «منتظر مالک» section: it is a second list that goes stale, so what is still open becomes `[?]` and `[!]` items. Show the list first; move only on the user's yes.
 
 ## 4. End of a task
-In the same change (same commit) as the work: tick the items with their evidence, move «الان کجاییم», update the Mermaid tree's classes, update «آخرین به‌روزرسانی», and run `plan_progress.py <plan> --check`. An `error` means the numbers are wrong (an item with an unknown mark is not counted): fix it before the commit. A `warn` points at a tick without evidence, a parent that does not match its items, a repeated number, unclear wording, or a tree that disagrees with the list: fix the ones this change caused, and only mention the older ones.
+In the same change (same commit) as the work: tick the items with their evidence, move «الان کجاییم», update the Mermaid tree's classes, update «آخرین به‌روزرسانی», and run `plan_progress.py <plan> --check`. Every line of the main plan is either shown in the views or reported here. An `error` means the numbers are wrong: fix it before the commit. For a `warn`, fix the ones this change caused and only mention the older ones.
 
 Keep the two header lines short, because the views show them at the top:
 - «آخرین به‌روزرسانی:» only the date, Gregorian and Jalali, e.g. `2026-12-10 (۱۹ آذر ۱۴۰۵)`. Sources and reasons go in the items, not here.
@@ -68,58 +68,19 @@ Run `python <skill-dir>/scripts/plan_progress.py docs/plans/<name>.md --html <ou
 When the user wants to see the plan inside the conversation, or to pick an item to work on:
 1. Run `python <skill-dir>/scripts/plan_progress.py docs/plans/<name>.md --widget <scratchpad>/plan_widget.html`.
 2. The widget holds open work only, with done work as a count, to keep it small. Read that file and pass its content unchanged as `widget_code` to `show_widget` (call the visualize `read_me` first if it was not called in this conversation). Do not edit the numbers or rows by hand.
-3. Every leaf item that is not done has two icon buttons (the name shows on hover and to screen readers; a legend under the cards explains the icons): a main one that opens a new session, and a quiet «همین‌جا» (`ti-message-2`) for small work or work that builds on this conversation. A click puts a message in the user's box, which they send:
+3. Every open item has two icon buttons: a main one that opens a new session, and a quiet «همین‌جا» for small work or work that builds on this conversation. A click puts a message in the user's box, which they send.
 
-   | Item | Main button (icon) | Message (new session / «همین‌جا») |
-   |---|---|---|
-   | `[ ]` `[~]` | «ادامه در جلسهٔ جدید» (`ti-external-link`, clay) | «پلن <name> — مورد <id> را در یک جلسهٔ جدید ادامه بده: <text>» / «… را همین‌جا ادامه بده: …» |
-   | `[?]` decision | «تصمیم در جلسهٔ جدید» (`ti-scale`, brick red) | «پلن <name> — مورد <id>: تصمیم را در یک جلسهٔ جدید بگیریم: <text>» / «…: تصمیم را همین‌جا بگیریم: …» |
-   | `[!]` owner action | «انجام دادم، ادامه در جلسهٔ جدید» (`ti-checks`, rust) | «پلن <name> — مورد <id> را انجام دادم؛ در یک جلسهٔ جدید ادامه بده: <text>» / «… انجام دادم؛ همین‌جا ادامه بده: …» |
-
-   In an English plan the messages are "Plan <name> — item <id>: continue here: <text>", "…: continue in a new session: …", "…: let's decide here / in a new session: …" and "…: I did this, continue here / in a new session: …". Treat them the same way.
-
-   The header has one line «منتظر شما: N تصمیم · M کار» counting the `[?]` and `[!]` items; the items themselves appear only once, in their step's card with their buttons (no separate list that repeats them). Steps marked «گام تازه» carry a small «تازه» tag.
-   An old plan's «شاخه‌های فرعی» items still show (a ✓ chip when done, a row with buttons when not) until the plan is moved to the new form.
-4. A decision or an owner's result very often leads to a code change, so both get a session of their own like any other item. The difference is only how the session starts (below).
-
-### «همین‌جا» message
-1. Check the item as in the new-session flow below: if it is `[x]`, or depends on unfinished items or a live event, say so in one line before working. A decision or owner-action item starts here the same way the new session would (step 3 below).
-2. If the item is clearly large (many files, a new feature, hours of work) or this conversation is already long, say so in one line and suggest the new-session button; go on here if the user insists.
-3. Otherwise work on it here, following the project's `CLAUDE.md`. At the end, tick the item in the plan with its evidence in the same commit (section 4), and treat any new work by section 3.
-
-### «جلسهٔ جدید» message
-When it arrives (it is the user's own request, sent by them), the user has already chosen where the work happens: start the new session in this same turn. Do not hold the discussion here. This conversation only checks, briefs and starts; every question about the item is asked in the new session.
-1. Re-read the plan file; find the item by its id and text. Only two things stop the start, each said in one line:
-   - the item is now `[x]` (done);
-   - a session this one started (`list_sessions` with linked true) is already working on the same item or the same files.
-2. Everything else goes into the brief, not into a question here: unfinished items it depends on («پس از ۲.۹»), something only the owner or a live event can give (logs, a market opening, a manual test, a real order or cancel), open choices about how to do it. The brief starts with «پیش از هر کاری این‌ها را از مالک بپرس:» and lists them, and tells the new session to wait for the answers before changing anything. Mention them in one line in your reply too, so the user knows what the new session will ask.
-3. How the brief starts depends on the item:
-   - `[ ]` `[~]`: the questions from step 2, if any, then the work.
-   - `[?]` decision: «اول فقط بخوان و تحلیل کن، هیچ کدی تغییر نده»: gather the data the decision needs (logs, reports, past results named in the item), lay out the options with their evidence and your recommendation, and ask the owner. If the data is not enough yet, say what is missing and stop. Record the owner's decision in the plan with its date; change code only after the owner approves the change it leads to.
-   - `[!]` owner action: «اول از مالک بپرس نتیجهٔ کارش چه بود» (what they did, what they saw), then read the logs or files that record it and put the two side by side. Propose any code change it leads to and make it only after the owner approves. Tick the item with the owner's result and the log evidence.
-4. Build a self-contained brief in the user's language from the plan file and the docs it points to, never "based on the findings":
-   - the fixed goal, the main step, and this item with its evidence so far;
-   - the sibling items already done that this item builds on;
-   - the docs and code to read first (the item's module doc, the project `CLAUDE.md` routing);
-   - what done looks like for this item, and the project's own rules from its `CLAUDE.md` (tests, safety rules, branch and commit rules);
-   - «at the end, tick this item in `docs/plans/<name>.md` with its evidence, in the same commit, and report what is left»;
-   - «if new work shows up: if it is needed for the goal, ask the owner, then add it as a new step under this step with «(گام تازه، date)»; if not, do not add it to the plan».
-5. Start it with `start_session`: `initiation` "user_asked", `context` "fresh", a short title naming the item (Persian if the owner names sessions in Persian). Branch and worktree: follow the project's rules (a project that commits straight to main gets `use_worktree: false`; then tell the brief to touch only this item's files and to check `git status` before committing).
-6. Reply in one or two lines with a link to the new session. When its report comes back, check the plan file and the commit before telling the user the item is done.
-7. Then close the loop on that session:
-   - If the item is fully done (ticked in the plan, committed, nothing left open in that session), make the closing question of your reply the offer to archive it, with its link: «جلسهٔ [<title>](#<id>) کارش تمام شده؛ آرشیوش کنم؟». Archive it (`archive_session`) only on the user's yes, never on your own.
-   - If something is still open there (a result expected from a later morning, a question waiting for the user, uncommitted work), do not offer to archive; say in one line what keeps it open.
-   - This offer is the closing question, not a «کجای پلنیم؟» suggestion: the plan status already went into the reply.
+**When such a message arrives** (it starts «پلن … — مورد …» or "Plan … — item …"), read `references/button-messages.md` first and follow it. It is the user's own request and it says where the work happens.
 
 ## 7. Live page in Claude's browser (no tokens per refresh)
 This is the default view for status questions (section 2), and for any time the user wants to watch a plan without rebuilding the chat widget:
 1. In the project, add a `.claude/launch.json` configuration once (keep it out of git if `.claude/` is ignored):
    `{"name": "masir-plans", "runtimeExecutable": "python", "runtimeArgs": ["<skill-dir>/scripts/plan_server.py", "docs/plans", "--port", "8765"], "port": 8765}`.
-   The port belongs to one project. If the server says the port is not free, another project's page is using it: give this project the next port (8766, …) in both places of the entry, and use that port from then on. The page shows the project's name at the top.
+   The port belongs to one project. If the server says it is already running for this folder (another session started it), just `navigate` to the address it prints. If it says the port is not free, another project's page is using it: give this project the next port (8766, …) in both places of the entry, and use that port from then on. The page shows the project's name at the top.
 2. Start it with the browser pane's `preview_start` (name `masir-plans`). The list page shows every plan with its position and what waits for the user; `/p/<name>` shows one plan.
 3. While it is visible the page checks its file every 2 seconds. When the file changes it redraws itself, keeps what the user had opened, and highlights the items that changed. So after work that updates the plan nothing has to be re-sent: do not rebuild the chat widget to refresh it, point the user to the page.
-4. Open work is shown and done work is folded under it. «منتظر شما» in the header jumps to each waiting item. At the end the page lists the commits made after the plan file last changed (Markdown-only commits left out) and what `--check` found, if anything.
-5. Outside the chat a button cannot send a message: it copies the same message, and the user pastes it in the conversation, which then follows section 6 as if the button were clicked. If the browser refuses to copy, the page shows the text to copy by hand.
+4. Open work is shown and done work is folded under it. «منتظر شما» in the header jumps to each waiting item. At the end the page lists the whole project's commits after the plan file last changed (Markdown-only commits left out; many may belong to other work) and what `--check` found, if anything.
+5. Outside the chat a button cannot send a message: it copies the same message, and the user pastes it in the conversation, which then follows `references/button-messages.md` as if the button were clicked. If the browser refuses to copy, the page shows the text to copy by hand.
 6. The server listens on 127.0.0.1 only, refuses other host names, never writes anything, and loads nothing from the network. After an update of this skill, restart a running server (`preview_stop`, `preview_start`).
 
 ## Rules

@@ -1,7 +1,9 @@
 /* Shared by the chat widget and the live page. Sent as tokens with every widget: keep it small. */
-.pp{font-size:14px;line-height:1.65;--done:#6B7F4E;--doing:#C27C3E;--dec:#B5453A;--act:#A0553A;--acc:#D97757;--neu:#87867F}
-[data-mode="dark"] .pp{--done:#A3B57E;--doing:#E0A46A;--dec:#E58B80;--act:#DB9A78;--acc:#E8957A;--neu:#A6A59E}
-@media (prefers-color-scheme:dark){:root:not([data-mode]) .pp{--done:#A3B57E;--doing:#E0A46A;--dec:#E58B80;--act:#DB9A78;--acc:#E8957A;--neu:#A6A59E}}
+.pp{font-size:14px;line-height:1.65;--done:#6B7F4E;--doing:#C27C3E;--dec:#B5453A;--act:#A0553A;--acc:#D97757;--neu:#87867F;--k:58%}
+[data-mode="dark"] .pp{--done:#A3B57E;--doing:#E0A46A;--dec:#E58B80;--act:#DB9A78;--acc:#E8957A;--neu:#A6A59E;--k:100%}
+@media (prefers-color-scheme:dark){:root:not([data-mode]) .pp{--done:#A3B57E;--doing:#E0A46A;--dec:#E58B80;--act:#DB9A78;--acc:#E8957A;--neu:#A6A59E;--k:100%}}
+/* --t: the colour, dark enough for small text on a light page */
+.pp .pill,.pp .nw,.pp .lg span,.pp .jump{--t:color-mix(in srgb,var(--c) var(--k),#1F1E1D)}
 .pp .hd{display:flex;align-items:center;gap:16px;margin-bottom:14px}
 .pp .hd svg{flex:none}
 .pp .v{font-size:18px;font-weight:500}
@@ -10,8 +12,10 @@
 .pp .card{border:.5px solid var(--border);border-radius:12px;padding:10px 14px;margin-bottom:10px;background:var(--surface-2)}
 .pp .ttl{display:flex;align-items:center;gap:8px;font-weight:500}
 .pp .pill{margin-inline-start:auto;white-space:nowrap}
-.pp .pill,.pp .nw{flex:none;font-size:11px;font-weight:400;padding:0 8px;border-radius:10px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
-.pp .nw{--c:var(--acc);margin-inline-start:6px}
+.pp .pill,.pp .nw{flex:none;font-size:11px;font-weight:400;padding:0 8px;border-radius:10px;color:var(--t);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.pp .nw{--c:var(--acc);margin-inline-start:6px;white-space:nowrap}
+.pp .hold{--c:var(--neu)}
+.pp .lg span{--c:var(--neu);color:var(--t)}
 .pp .pb{height:4px;border-radius:2px;background:var(--bg-neutral);margin:8px 0 4px;overflow:hidden}
 .pp .pb i{display:block;height:100%;background:var(--done)}
 .pp ul{list-style:none;margin:6px 0 0;padding:0;font-size:13px}

@@ -6,8 +6,8 @@ Last updated: <YYYY-MM-DD>
 **Goal (fixed):** <one sentence>
 
 ## Rules of this file
-- The main plan changes only by the owner's decision.
-- New work found on the way: if the goal needs it, it becomes a new step under the step it came from and ends with "(new step, date)"; if not, it stays out of this plan (changelog).
+- The goal and the existing steps are changed or removed only by the owner's decision.
+- New work found on the way: if the goal needs it, it becomes a new step under the step it came from ends with "(new step, date)", and the owner is told before it starts; if not, it stays out of this plan (changelog).
 - Marks: `[x]` done and checked · `[~]` in progress · `[ ]` not started · `[?]` waiting for the owner's decision · `[!]` waiting for the owner's action (outside the program).
 - `[?]` items start with "Your decision: …" and `[!]` items with "Your action: …"; after " — " comes the reason or a short fact.
 - Every ticked item names its evidence in brackets (version, commit or date).
@@ -40,6 +40,3 @@ flowchart LR
 - [ ] **2. <main step>**
   - [ ] 2.1 <sub-step>
   - [ ] 2.2 <work that turned out to be needed> (new step from 2.1, <YYYY-MM-DD>)
-
-## Waiting for the owner
-- <a decision or data>
